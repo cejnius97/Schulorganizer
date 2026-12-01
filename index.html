@@ -270,7 +270,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 20:03"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 20:06"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1126,12 +1126,52 @@ function anList(){
     <p class="sub">Pro Schüler Wörter und Fehler eintragen – Fehleranteil und Note erscheinen sofort.</p>
     <div class="row" style="margin-bottom:8px"><button class="btn" data-al-add="1">+ Schüler</button>${dl}
       ${L.length?'<button class="btn ghost" data-al-clear="1">Liste leeren</button>':""}</div>
+    ${L.length&&state.classes.length?anTransferBox(L):""}
     ${L.length?`<div class="scroll"><table class="tt" style="min-width:0;table-layout:auto"><tr><th style="text-align:left">Schüler</th><th>Wörter</th><th>Fehler</th><th style="text-align:left">Auswertung</th><th></th></tr>
     ${L.map(r=>`<tr><td><input data-al="name" data-id="${r.id}" value="${esc(r.name)}" placeholder="Name"></td>
       <td><input type="number" min="1" data-al="w" data-id="${r.id}" value="${esc(r.w??"")}" style="max-width:80px"></td>
       <td><input type="number" min="0" step="0.5" data-al="f" data-id="${r.id}" value="${esc(r.f??"")}" style="max-width:80px"></td>
       <td id="alr-${r.id}">${anRow(r)}</td><td><button class="x" data-al-del="${r.id}">✕</button></td></tr>`).join("")}</table></div>`
     :'<p class="empty">Noch keine Schüler in der Liste.</p>'}</div>`;
+}
+/* Übernahme in den Elternsprechtag (Deutsch → Ansage): Note aus Wörtern und Fehlern, Datum und „Was geprüft?“ */
+function anTransferBox(L){
+  const a=state.ansagen||{};
+  const hits=c=>L.filter(r=>c.students.some(s=>s.name.trim().toLowerCase()===String(r.name||"").trim().toLowerCase())).length;
+  const best=[...state.classes].sort((x,y)=>hits(y)-hits(x))[0];
+  const ziel=state.classes.some(c=>c.id===a.ziel)?a.ziel:best.id;
+  return `<div style="border:2px dashed var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px">
+    <b>➜ In den Elternsprechtag übernehmen</b> <span class="sub">(Deutsch → Ansage)</span>
+    <div class="row" style="align-items:end;margin:8px 0 0">
+      <label style="flex:1 1 150px">Datum der Ansage<input type="date" data-an="datum" value="${esc(a.datum||todayIso())}"></label>
+      <label style="flex:2 1 220px">Was wurde angesagt?<input data-an="thema" value="${esc(a.thema||"")}" placeholder="z. B. Wörter mit ie"></label>
+      <label style="flex:1 1 150px">Klasse<select data-an="ziel">${state.classes.map(c=>`<option value="${c.id}" ${c.id===ziel?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <button class="btn" data-al-transfer="1" style="flex:0 0 auto">Übernehmen</button></div>
+    <p class="sub" style="margin:6px 0 0">Für jeden Schüler mit Wörtern kommt die Note mit Datum und „${esc(a.thema||"Thema")} – Wörter, Fehler“ in seine Karte im Elternsprechtag. Nochmal übernehmen (gleiches Datum und Thema) aktualisiert die Einträge, statt sie doppelt anzulegen.</p></div>`;
+}
+function anTransfer(){
+  const a=state.ansagen||{}, L=a.list||[];
+  const c=state.classes.find(x=>x.id===a.ziel)||state.classes.find(x=>{ const sel=document.querySelector('[data-an="ziel"]'); return sel&&x.id===sel.value; });
+  if(!c){ alert("Bitte zuerst die Klasse wählen."); return; }
+  const datum=a.datum||todayIso(), thema=(a.thema||"").trim(), q="ansage|"+datum+"|"+thema.toLowerCase();
+  let ok=0, ohne=0; const fremd=[], voll=[];
+  L.forEach(r=>{
+    const name=String(r.name||"").trim(); if(!name) return;
+    const x=anCalc(parseFloat(r.w),parseFloat(r.f)||0); if(!x){ ohne++; return; }
+    const st=c.students.find(s=>s.name.trim().toLowerCase()===name.toLowerCase()); if(!st){ fremd.push(name); return; }
+    const w=parseFloat(r.w), f=Math.min(parseFloat(r.f)||0,w);
+    const t=(thema?thema+" – ":"")+`${String(w).replace(".",",")} Wörter, ${String(f).replace(".",",")} Fehler`;
+    const d=(st.elt??={}).deutsch_lzk??={on:true,n:[]}; d.on=true; d.n=eltEntries(d);
+    let i=d.n.findIndex(e=>e.q===q);                                        /* schon übernommen: aktualisieren */
+    if(i<0) i=d.n.findIndex(e=>!e.v.trim()&&!e.d&&!e.t.trim());          /* sonst erstes freies Feld */
+    if(i<0){ if(d.n.length>=ELT_NOTEN_FELDER){ voll.push(st.name); return; } i=d.n.length; }
+    d.n[i]={v:String(x.hit.g),d:datum,t,q}; ok++;
+  });
+  save();
+  alert(`${ok} ${ok===1?"Ansage":"Ansagen"} in den Elternsprechtag (${c.name}, Deutsch → Ansage) übernommen.`
+    +(ohne?`\n${ohne} ohne Wörteranzahl übersprungen.`:"")
+    +(fremd.length?`\nNicht in der Klasse ${c.name} gefunden: ${fremd.join(", ")}.`:"")
+    +(voll.length?`\nKein freies Feld mehr (alle ${ELT_NOTEN_FELDER} belegt): ${voll.join(", ")}.`:""));
 }
 function vAnsagen(){
   const a=state.ansagen??={}, sc=anScale();
@@ -1963,7 +2003,7 @@ const eltMaSym=v=>(ELT_MA.find(x=>x[0]===v)||[])[1]||"";
 const eltMaStyle=(v,sel)=>{ const c=(ELT_MA.find(x=>x[0]===v)||[])[2]; return `width:40px;height:34px;padding:0;border-radius:8px;font-size:1.15rem;font-weight:700;cursor:pointer;border:2px solid ${c};background:${sel?c:"transparent"};color:${sel?"#fff":c}`; };
 const eltNoten=(s,k,t)=>((s.elt||{})[k+"_"+t])||{on:false,n:[]};
 const eltNum=v=>{ const m=String(v||"").replace(",",".").match(/\d+(\.\d+)?/); const x=m?parseFloat(m[0]):NaN; return x>=1&&x<=6?x:null; };
-const eltEntries=d=>(d.n||[]).map(e=>e&&typeof e==="object"?{v:e.v||"",d:e.d||"",t:e.t||""}:{v:e||"",d:"",t:""});
+const eltEntries=d=>(d.n||[]).map(e=>e&&typeof e==="object"?{v:e.v||"",d:e.d||"",t:e.t||"",...(e.q?{q:e.q}:{})}:{v:e||"",d:"",t:""});
 const eltMean=a=>{ const v=a.map(eltNum).filter(x=>x!=null); return v.length?{a:v.reduce((x,y)=>x+y,0)/v.length,n:v.length}:null; };
 const eltNotenAvg=(s,k,t)=>{ const d=eltNoten(s,k,t); return d.on?eltMean(eltEntries(d).map(e=>e.v)):null; };
 const eltNotenTotal=(s,k)=>eltMean(eltArten(k).flatMap(([t])=>{ const d=eltNoten(s,k,t); return d.on?eltEntries(d).map(e=>e.v):[]; }));
@@ -2387,7 +2427,8 @@ function bind(m){
       });
     };
   }
-  m.querySelectorAll("[data-an]").forEach(i=>i.oninput=()=>{ (state.ansagen??={})[i.dataset.an]=i.value; save(); anResult(); anLimits(); });
+  m.querySelectorAll("[data-an]").forEach(i=>i.oninput=i.onchange=()=>{ (state.ansagen??={})[i.dataset.an]=i.value; save(); anResult(); anLimits(); });
+  m.querySelectorAll("[data-al-transfer]").forEach(b=>b.onclick=anTransfer);
   m.querySelectorAll("[data-an-min]").forEach(i=>i.oninput=()=>{
     const sc=anScale(), k=+i.dataset.anMin; sc[k].min=Math.min(100,Math.max(0,parseFloat(i.value)||0)); save();
     m.querySelectorAll("[data-an-fl]").forEach(t=>{ const x=sc[+t.dataset.anFl]; if(+t.dataset.anFl<sc.length-1) t.textContent=pc(100-x.min); });
