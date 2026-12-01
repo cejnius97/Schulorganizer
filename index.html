@@ -270,7 +270,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 20:06"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 20:11"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1115,8 +1115,10 @@ function anLimits(){
   el.innerHTML=`<p class="sub" style="margin-top:14px">Höchstens erlaubte Fehler bei <b>${w}</b> Wörtern:</p>
     <div>${sc.slice(0,-1).map(x=>`<span class="grade">${x.g} (${esc(x.n)}): <b>bis ${Math.floor(w*(100-x.min)/100+1e-9)} Fehler</b></span>`).join("")}</div>`;
 }
+const anOwn=r=>r.w!=null&&String(r.w).trim()!=="";
+const anW=r=>anOwn(r)?r.w:((state.ansagen||{}).lw||"");
 function anRow(r){
-  const x=anCalc(parseFloat(r.w),parseFloat(r.f)||0);
+  const x=anCalc(parseFloat(anW(r)),parseFloat(r.f)||0);
   return x?`${pc(x.pf)} Fehler · ${pc(x.pr)} richtig · Note <b class="avg">${x.hit.g}</b>`:'<span class="sub">–</span>';
 }
 function anList(){
@@ -1124,12 +1126,16 @@ function anList(){
   const dl=state.classes.length?`<select data-al-class style="max-width:220px"><option value="">Namen aus Klasse übernehmen …</option>${state.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>`:"";
   return `<div class="card"><h2>Schülerliste</h2>
     <p class="sub">Pro Schüler Wörter und Fehler eintragen – Fehleranteil und Note erscheinen sofort.</p>
+    <div class="row" style="align-items:end;margin-bottom:10px;padding:10px 12px;border:2px solid var(--accent);border-radius:14px">
+      <label style="flex:0 1 200px;font-weight:700">Wörter für alle<input type="number" min="1" step="1" data-an="lw" value="${esc(a.lw||"")}" placeholder="z. B. 80" style="font-size:1.2rem;font-weight:700"></label>
+      <button class="btn" data-al-wall="1" style="flex:0 0 auto">Für alle übernehmen</button>
+      <span class="sub" style="flex:1 1 260px">Gilt für jeden Schüler ohne eigene Zahl. Für Ausnahmen einfach in der Zeile eine andere Zahl eintragen (orange markiert). „Für alle übernehmen“ setzt alle Ausnahmen zurück.</span></div>
     <div class="row" style="margin-bottom:8px"><button class="btn" data-al-add="1">+ Schüler</button>${dl}
       ${L.length?'<button class="btn ghost" data-al-clear="1">Liste leeren</button>':""}</div>
     ${L.length&&state.classes.length?anTransferBox(L):""}
     ${L.length?`<div class="scroll"><table class="tt" style="min-width:0;table-layout:auto"><tr><th style="text-align:left">Schüler</th><th>Wörter</th><th>Fehler</th><th style="text-align:left">Auswertung</th><th></th></tr>
     ${L.map(r=>`<tr><td><input data-al="name" data-id="${r.id}" value="${esc(r.name)}" placeholder="Name"></td>
-      <td><input type="number" min="1" data-al="w" data-id="${r.id}" value="${esc(r.w??"")}" style="max-width:80px"></td>
+      <td><input type="number" min="1" data-al="w" data-id="${r.id}" value="${esc(r.w??"")}" placeholder="${esc(a.lw||"")}" style="max-width:80px;${anOwn(r)&&String(r.w)!==String(a.lw||"")?"border-color:#e08a00;background:#fff4de":""}"></td>
       <td><input type="number" min="0" step="0.5" data-al="f" data-id="${r.id}" value="${esc(r.f??"")}" style="max-width:80px"></td>
       <td id="alr-${r.id}">${anRow(r)}</td><td><button class="x" data-al-del="${r.id}">✕</button></td></tr>`).join("")}</table></div>`
     :'<p class="empty">Noch keine Schüler in der Liste.</p>'}</div>`;
@@ -1157,9 +1163,9 @@ function anTransfer(){
   let ok=0, ohne=0; const fremd=[], voll=[];
   L.forEach(r=>{
     const name=String(r.name||"").trim(); if(!name) return;
-    const x=anCalc(parseFloat(r.w),parseFloat(r.f)||0); if(!x){ ohne++; return; }
+    const x=anCalc(parseFloat(anW(r)),parseFloat(r.f)||0); if(!x){ ohne++; return; }
     const st=c.students.find(s=>s.name.trim().toLowerCase()===name.toLowerCase()); if(!st){ fremd.push(name); return; }
-    const w=parseFloat(r.w), f=Math.min(parseFloat(r.f)||0,w);
+    const w=parseFloat(anW(r)), f=Math.min(parseFloat(r.f)||0,w);
     const t=(thema?thema+" – ":"")+`${String(w).replace(".",",")} Wörter, ${String(f).replace(".",",")} Fehler`;
     const d=(st.elt??={}).deutsch_lzk??={on:true,n:[]}; d.on=true; d.n=eltEntries(d);
     let i=d.n.findIndex(e=>e.q===q);                                        /* schon übernommen: aktualisieren */
@@ -2429,6 +2435,16 @@ function bind(m){
   }
   m.querySelectorAll("[data-an]").forEach(i=>i.oninput=i.onchange=()=>{ (state.ansagen??={})[i.dataset.an]=i.value; save(); anResult(); anLimits(); });
   m.querySelectorAll("[data-al-transfer]").forEach(b=>b.onclick=anTransfer);
+  const anRefreshRows=()=>{ const a=state.ansagen||{};
+    (a.list||[]).forEach(r=>{ const c=document.getElementById("alr-"+r.id); if(c) c.innerHTML=anRow(r);
+      const i=m.querySelector(`[data-al="w"][data-id="${r.id}"]`); if(i){ i.placeholder=a.lw||""; const ex=anOwn(r)&&String(r.w)!==String(a.lw||""); i.style.borderColor=ex?"#e08a00":""; i.style.background=ex?"#fff4de":""; } }); };
+  const lw=m.querySelector('[data-an="lw"]'); if(lw) lw.addEventListener("input",anRefreshRows);
+  m.querySelectorAll("[data-al-wall]").forEach(b=>b.onclick=()=>{
+    const a=state.ansagen??={}, L=a.list||[]; if(!(parseFloat(a.lw)>0)){ alert("Bitte zuerst oben die Wörteranzahl eintragen."); return; }
+    const ex=L.filter(r=>anOwn(r)&&String(r.w)!==String(a.lw)).length;
+    if(ex&&!confirm(`${ex} ${ex===1?"Schüler hat":"Schüler haben"} eine eigene Wörteranzahl. Für alle ${a.lw} Wörter übernehmen?`)) return;
+    L.forEach(r=>{ r.w=""; }); save(); render(); });
+  m.querySelectorAll('[data-al="w"]').forEach(i=>i.addEventListener("input",()=>setTimeout(anRefreshRows)));   /* nach dem Speichern der Zeile */
   m.querySelectorAll("[data-an-min]").forEach(i=>i.oninput=()=>{
     const sc=anScale(), k=+i.dataset.anMin; sc[k].min=Math.min(100,Math.max(0,parseFloat(i.value)||0)); save();
     m.querySelectorAll("[data-an-fl]").forEach(t=>{ const x=sc[+t.dataset.anFl]; if(+t.dataset.anFl<sc.length-1) t.textContent=pc(100-x.min); });
@@ -2443,8 +2459,9 @@ function bind(m){
   const alc=m.querySelector("[data-al-class]");
   if(alc) alc.onchange=()=>{
     const c=state.classes.find(x=>x.id===alc.value); if(!c) return;
-    const L=state.ansagen.list??=[]; const w=(state.ansagen.w||"");
-    c.students.forEach(st=>{ if(!L.some(r=>r.name.toLowerCase()===st.name.toLowerCase())) L.push({id:uid(),name:st.name,w:w,f:""}); });
+    const L=state.ansagen.list??=[];
+    if(!state.ansagen.lw&&parseFloat(state.ansagen.w)>0) state.ansagen.lw=state.ansagen.w;   /* „Wörter für alle“ aus „Wörter gesamt“ vorbelegen */
+    c.students.forEach(st=>{ if(!L.some(r=>r.name.toLowerCase()===st.name.toLowerCase())) L.push({id:uid(),name:st.name,w:"",f:""}); });
     L.sort(byName); save(); render();
   };
   m.querySelectorAll("[data-fyear]").forEach(i=>i.onchange=()=>{ state.fobiYear=i.value; save(); render(); });
@@ -2529,7 +2546,7 @@ function bind(m){
     else if(ds.printFobi){ printFobi(); return; }
     else if(ds.delFobi){ if(!confirm("Diese Fortbildung löschen?")) return; state.fobi=state.fobi.filter(f=>f.id!==ds.delFobi); }
     else if(ds.gsec) state.gSec=ds.gsec;
-    else if(ds.alAdd) (state.ansagen.list??=[]).push({id:uid(),name:"",w:state.ansagen.w||"",f:""});
+    else if(ds.alAdd) (state.ansagen.list??=[]).push({id:uid(),name:"",w:"",f:""});
     else if(ds.alDel) state.ansagen.list=state.ansagen.list.filter(r=>r.id!==ds.alDel);
     else if(ds.alClear){ if(!confirm("Ganze Liste leeren?")) return; state.ansagen.list=[]; }
     else if(ds.anReset){ if(!confirm("Notenschlüssel auf den Vorschlag zurücksetzen?")) return;
