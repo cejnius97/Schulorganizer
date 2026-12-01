@@ -258,7 +258,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 19:55"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 19:56"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1942,9 +1942,11 @@ function printFobi(){
 /* ---------- Elternsprechtag ---------- */
 /* Pro Schüler und Fach eine Notiz (s.elt[schlüssel]); der Notenschnitt wird aus dem Reiter „Noten“ vorgeschlagen, wenn dort Noten zum Fach stehen */
 /* Reihenfolge = Reihenfolge im Gespräch und im Ausdruck; Verhalten steht bewusst oben */
-const ELT_FAECHER=[["verhalten","Verhalten",/verhalt|mitarbeit|betrag/],["mathe","Mathematik",/^mathe/],["deutsch","Deutsch",/^deutsch/],["englisch","Englisch",/^engl/],["sach","Sachunterricht",/^sach/],
+const ELT_FAECHER=[["verhalten","Verhalten",/(?!)/],["mathe","Mathematik",/^mathe/],["deutsch","Deutsch",/^deutsch/],["englisch","Englisch",/^engl/],["sach","Sachunterricht",/^sach/],
   ["kreativ","Kreative Fächer",/kreativ|musik|kunst|werk|zeichn|textil|bildnerisch|gestalt/],["sport","Sport",/^sport|turnen|bewegung/]];
 const eltText=(s,k)=>((s.elt||{})[k]||"").trim();
+const ELT_OHNE_NOTEN=new Set(["verhalten"]);   /* Fächer nur mit Notizen (ohne Notenschnitt und ohne Mitarbeit) */
+const eltMa=(s,k)=>ELT_OHNE_NOTEN.has(k)?"":eltMaSym((s.elt||{})[k+"_m"]);
 const eltCount=s=>ELT_FAECHER.filter(([k])=>eltText(s,k)).length;
 /* Förderbedarf je Fach: Häkchen s.elt[schlüssel+"_c"] und/oder Text s.elt[schlüssel+"_f"] */
 const eltHas=(s,k)=>!!((s.elt||{})[k+"_c"]||eltText(s,k+"_f"));
@@ -1993,7 +1995,7 @@ function vElt(){
       return `<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:10px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <span><b>${l}</b>${a?` <span class="sub">Ø ${fmtN(a.a)} (${a.n} ${a.n>1?"Noten":"Note"})</span>`:""}</span>
-          <span style="display:inline-flex;gap:4px;align-items:center"><span class="sub" style="margin-right:4px">Mitarbeit</span>${ELT_MA.map(([v,sym])=>`<button type="button" data-eltm="${k}" data-id="${s.id}" data-v="${v}" aria-label="Mitarbeit ${sym}" style="${eltMaStyle(v,(s.elt||{})[k+"_m"]===v)}">${sym}</button>`).join("")}</span></div>
+          ${ELT_OHNE_NOTEN.has(k)?"":`<span style="display:inline-flex;gap:4px;align-items:center"><span class="sub" style="margin-right:4px">Mitarbeit</span>${ELT_MA.map(([v,sym])=>`<button type="button" data-eltm="${k}" data-id="${s.id}" data-v="${v}" aria-label="Mitarbeit ${sym}" style="${eltMaStyle(v,(s.elt||{})[k+"_m"]===v)}">${sym}</button>`).join("")}</span>`}</div>
         <div class="grid" style="gap:10px;margin-top:4px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
           <div><div class="sub" style="display:flex;align-items:center;min-height:22px;font-weight:700">Notizen</div>
             <textarea data-elt="${k}" data-id="${s.id}" style="min-height:64px;margin-top:2px" placeholder="Notizen für das Gespräch …">${esc((s.elt||{})[k]||"")}</textarea></div>
@@ -2058,7 +2060,7 @@ function eltPrint(sid){
     <div style="border:2px solid #e3a8a2;border-radius:16px;overflow:hidden"><table style="width:100%;border-collapse:collapse;font-size:12pt;font-family:${ELT_FONT}">
       <tr><th style="width:25%;text-align:left;background:#fde3e0;padding:8px 10px;border:0;border-bottom:2px solid #e3a8a2;border-right:1.5px dashed #e3a8a2">Fach</th><th style="text-align:left;background:#fde3e0;padding:8px 10px;border:0;border-bottom:2px solid #e3a8a2;border-right:1.5px dashed #e3a8a2">Notizen</th><th style="width:30%;text-align:left;background:#fde3e0;padding:8px 10px;border:0;border-bottom:2px solid #e3a8a2">Förderbedarf</th></tr>
       ${ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re);
-        const ma=eltMaSym((s.elt||{})[k+"_m"]);
+        const ma=eltMa(s,k);
         return `<tr><td style="${cell};font-weight:700">${ELT_ICON[k]||""} ${l}${a?`<br><span style="font-weight:400;color:#555">Ø ${fmtN(a.a)}</span>`:""}${ma?`<br><span style="font-weight:400">Mitarbeit: <b>${ma}</b></span>`:""}</td>
           <td style="${cell};height:66px;white-space:pre-wrap">${esc(eltText(s,k))||"&nbsp;"}</td>
           <td style="${cell};border-right:0;white-space:pre-wrap">${((s.elt||{})[k+"_c"]?"☑ Förderbedarf":"☐")+(eltText(s,k+"_f")?"\n"+esc(eltText(s,k+"_f")):"")}</td></tr>`; }).join("")}
@@ -2103,7 +2105,7 @@ function eltRenderPages(c,list){
     /* Zeilen vorbereiten (Text umbrechen) */
     const rows=ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re);
       ctx.font=`bold ${fs}px ${F}`; const c1=wrap(`${ELT_ICON[k]||""} ${l}`,cols[0]-2*pad);
-      ctx.font=`${fs}px ${F}`; const c1b=a?[`Ø ${fmtN(a.a)}`]:[]; const ma=eltMaSym((s.elt||{})[k+"_m"]); if(ma) c1b.push(`Mitarbeit: ${ma}`);
+      ctx.font=`${fs}px ${F}`; const c1b=a?[`Ø ${fmtN(a.a)}`]:[]; const ma=eltMa(s,k); if(ma) c1b.push(`Mitarbeit: ${ma}`);
       const c2=wrap(eltText(s,k),cols[1]-2*pad);
       const c3=wrap(((s.elt||{})[k+"_c"]?"☑ Förderbedarf":"☐")+(eltText(s,k+"_f")?"\n"+eltText(s,k+"_f"):""),cols[2]-2*pad);
       return {c1,c1b,c2,c3}; });
