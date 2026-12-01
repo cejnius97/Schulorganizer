@@ -130,6 +130,18 @@ li.done .t{text-decoration:line-through;color:var(--muted)}
 .pj{border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px}
 .pj summary{cursor:pointer}
 #printview{display:none}
+/* Bühne für das PDF auf iPad/iPhone: gleiche Gestaltung wie beim Drucken */
+.pdfstage{position:fixed;left:0;top:0;z-index:-1;background:#fff;color:#000}
+.pdfstage h1{font-size:18pt;margin:0 0 4px}
+.pdfstage p{margin:0 0 10px;color:#444}
+.pdfstage table{width:100%;border-collapse:collapse;font-size:9.5pt}
+.pdfstage th,.pdfstage td{border:1px solid #888;padding:4px 6px;text-align:left;vertical-align:top}
+.pdfstage th{background:#eee}
+.pdfstage .tp{font-size:15pt;line-height:1.5}
+.pdfstage .tp h1{font-size:22pt;margin:0 0 6px}
+.pdfstage .tp .tq{margin-bottom:12px}
+.pdfstage .tp .tq p{margin:2px 0}
+.pdfstage .tp .o{padding-left:18px}
 @media print{
   @page test{size:A4 portrait;margin:15mm}
   body.printing .tp{page:test;font-size:15pt;line-height:1.5}
@@ -258,7 +270,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 19:56"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 20:03"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -514,9 +526,7 @@ function printProjekt(id){
   document.getElementById("printview").innerHTML=`<h1>${esc(pj.name)} – ${esc(c.name)}</h1>
     <p>Betrag pro Kind: <b>${eur(pj.betrag)}</b>${pj.frist?" · Zahlen bis: "+new Date(pj.frist+"T00:00").toLocaleDateString("de-DE"):""} · Stand ${new Date().toLocaleDateString("de-DE")} · ${n} von ${c.students.length} bezahlt</p>
     <table><tr><th>#</th><th>Name</th><th>Bezahlt</th><th>Betrag</th><th>Datum</th></tr>${rows}</table>`;
-  document.body.classList.add("printing");
-  window.print();
-  document.body.classList.remove("printing");
+  printOut();
 }
 
 function printKasse(){
@@ -531,9 +541,7 @@ function printKasse(){
     <p>Stand ${new Date().toLocaleDateString("de-DE")} · Einnahmen ${eur(inc)} · Ausgaben ${eur(exp)} · <b>Kassenstand ${eur(sum)}</b></p>
     <table><tr><th>Datum</th><th>Wofür</th>${c?"":"<th>Klasse</th>"}<th>Betrag</th></tr>${rows||`<tr><td colspan="4">Keine Buchungen</td></tr>`}</table>
     ${c?`<p style="margin-top:14px"><b>Noch nicht bezahlt (${open.length}):</b> ${open.length?esc(open.join(", ")):"niemand – alle haben bezahlt"}</p>`:""}`;
-  document.body.classList.add("printing");
-  window.print();
-  document.body.classList.remove("printing");
+  printOut();
 }
 
 /* ---------- Stundenplan ---------- */
@@ -982,9 +990,7 @@ function printTest(t){
     <p>Name: ______________________ &nbsp;&nbsp; Datum: ______________</p>
     ${t.questions.map((q,i)=>lines(q,i,false)).join("")}
     <div class="pb"></div><h1>Lösungen – ${esc(t.title)}</h1>${t.questions.map((q,i)=>lines(q,i,true)).join("")}</div>`;
-  document.body.classList.add("printing");
-  window.print();
-  document.body.classList.remove("printing");
+  printOut();
 }
 
 /* ---------- Import (Excel einfügen / CSV) ---------- */
@@ -1195,9 +1201,7 @@ function printGrades(){
     ${students.map(s=>`<tr><td><b>${esc(s.name)}</b></td>${fs.map(f=>`<td>${fmtN(wavg(s.grades.filter(g=>fachOf(g)===f)))}</td>`).join("")}<td><b>${avg(s)}</b></td></tr>`).join("")}</table>
     ${detail?`<h1 style="font-size:14pt;margin-top:18px;page-break-before:always">Einzelnoten</h1>
     <table><tr><th>Schüler</th><th>Fach</th><th>Leistung</th><th>Art</th><th>Gewicht</th><th>Datum</th><th>Note</th></tr>${detail}</table>`:""}`;
-  document.body.classList.add("printing");
-  window.print();
-  document.body.classList.remove("printing");
+  printOut();
 }
 
 /* ---------- Sitzplan ---------- */
@@ -1792,7 +1796,7 @@ function szPrint(){
   const svg=src.cloneNode(true); svg.querySelectorAll(".sel").forEach(g=>g.classList.remove("sel")); svg.querySelectorAll("[data-empty]").forEach(g=>g.remove());
   svg.setAttribute("style","width:100%;height:auto;border:2px solid #000");
   document.getElementById("printview").innerHTML=`<h1>Sitzplan ${esc(c.name)}</h1><p>Raum ${p.w} × ${p.h} m · Stand ${new Date().toLocaleDateString("de-DE")}</p>`+svg.outerHTML;
-  document.body.classList.add("printing"); window.print(); document.body.classList.remove("printing");
+  printOut();
 }
 function bindSitz(m){
   const {c,p}=szCtx(); const svg=m.querySelector("#szsvg"); if(!c||!svg) return;
@@ -1933,9 +1937,7 @@ function printFobi(){
     <table><tr><th>Nr.</th><th>Datum</th><th>Fortbildung</th><th>Veranstalter / Ort</th><th>Dauer (EH)</th></tr>
     ${list.map((f,i)=>`<tr><td>${i+1}</td><td>${dd(f.date)}</td><td><b>${esc(f.title)}</b></td><td>${esc(f.where||"")}</td><td>${fmtH(parseFloat(f.hours)||0)}</td></tr>`).join("")}
     <tr><td></td><td></td><td><b>Gesamt</b></td><td></td><td><b>${fmtH(sum)}</b></td></tr></table>`;
-  document.body.classList.add("printing");
-  window.print();
-  document.body.classList.remove("printing");
+  printOut();
 }
 
 /* ---------- Notizen ---------- */
@@ -2182,8 +2184,8 @@ function eltPdfBlob(pages){
   const n=pages.length, kids=pages.map((_,i)=>(3+i*3)+" 0 R").join(" ");
   obj(1,()=>push("<< /Type /Catalog /Pages 2 0 R >>"));
   obj(2,()=>push("<< /Type /Pages /Kids ["+kids+"] /Count "+n+" >>"));
-  pages.forEach((pg,i)=>{ const p=3+i*3, im=p+1, ct=p+2, cs="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
-    obj(p,()=>push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 "+im+" 0 R >> >> /Contents "+ct+" 0 R >>"));
+  pages.forEach((pg,i)=>{ const p=3+i*3, im=p+1, ct=p+2, quer=pg.w>pg.h, pw=quer?841.89:595.28, ph=quer?595.28:841.89, cs="q "+pw+" 0 0 "+ph+" 0 0 cm /Im0 Do Q";
+    obj(p,()=>push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pw+" "+ph+"] /Resources << /XObject << /Im0 "+im+" 0 R >> >> /Contents "+ct+" 0 R >>"));
     obj(im,()=>{ push("<< /Type /XObject /Subtype /Image /Width "+pg.w+" /Height "+pg.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+pg.jpg.length+" >>\nstream\n"); push(pg.jpg); push("\nendstream"); });
     obj(ct,()=>push("<< /Length "+cs.length+" >>\nstream\n"+cs+"\nendstream")); });
   const total=3+n*3, xref=len;
@@ -2193,21 +2195,104 @@ function eltPdfBlob(pages){
 }
 function eltPdfShare(c,list,title){
   let blob; try{ blob=eltPdfBlob(eltRenderPages(c,list)); }catch(e){ alert("Das PDF konnte nicht erstellt werden: "+e.message); return; }
+  pdfShare(blob,title,true);
+}
+/* PDF teilen: direkt (wenn noch im Antippen) oder über den Dialog „Das PDF ist fertig“ mit einem zweiten Antippen */
+function pdfShare(blob,title,direct){
   const name=title.replace(/[\\/:*?"<>|]/g,"-")+".pdf", file=new File([blob],name,{type:"application/pdf"});
-  const offer=()=>{   /* Fallback: zweites Antippen, falls iOS das Teilen ohne frisches Tippen ablehnt */
+  const download=()=>{ const u=URL.createObjectURL(blob), a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); };
+  const offer=()=>{
     let ov=document.getElementById("eltpdf"); if(ov) ov.remove();
     ov=document.createElement("div"); ov.id="eltpdf";
     ov.style.cssText="position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
     ov.innerHTML=`<div style="background:#fff;border-radius:18px;padding:20px;max-width:420px;width:100%;text-align:center;font:16px system-ui"><b>Das PDF ist fertig.</b><p style="margin:8px 0 14px">Tippe auf „Teilen / Drucken“ und wähle dann „Drucken“ oder „In Dateien sichern“.</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" data-a="share">📤 Teilen / Drucken</button><button class="btn ghost" data-a="dl">Herunterladen</button><button class="btn ghost" data-a="x">Schließen</button></div></div>`;
     document.body.appendChild(ov);
-    ov.querySelector('[data-a="share"]').onclick=()=>{ if(navigator.share) navigator.share({files:[file],title}).then(()=>ov.remove()).catch(e=>{ if(e&&e.name==="AbortError") return; download(); }); else download(); };
+    ov.querySelector('[data-a="share"]').onclick=()=>{ if(navigator.canShare&&navigator.canShare({files:[file]})) navigator.share({files:[file],title}).then(()=>ov.remove()).catch(e=>{ if(e&&e.name==="AbortError") return; download(); }); else download(); };
     ov.querySelector('[data-a="dl"]').onclick=()=>download();
     ov.querySelector('[data-a="x"]').onclick=()=>ov.remove(); };
-  const download=()=>{ const u=URL.createObjectURL(blob), a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); };
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    navigator.share({files:[file],title}).catch(e=>{ if(e&&e.name==="AbortError") return; offer(); });
-  } else offer();
+  if(direct&&navigator.canShare&&navigator.canShare({files:[file]})) navigator.share({files:[file],title}).catch(e=>{ if(e&&e.name==="AbortError") return; offer(); });
+  else offer();
+}
+/* ---------- Drucken: am PC der Druckdialog, auf iPad/iPhone ein PDF über das Teilen-Menü ----------
+   iOS führt window.print() in einer Home-Bildschirm-App nicht aus. Die Druckvorlage (#printview) wird deshalb mit html2canvas
+   (vendor/html2canvas.min.js, MIT-Lizenz, wird erst bei Bedarf geladen) in Bilder umgewandelt und als PDF ausgegeben. */
+/* Einheitliche Kopfzeile für alle Ausdrucke: Banner mit fliegenden Marienkäfern, Titel in kindlicher Schrift */
+function printBanner(title,wide){
+  const W=wide?1000:700, k=W/700, fsz=Math.round(Math.max(22,Math.min(44,(W*0.6)/(Math.max(6,title.length)*0.55))));
+  const flight=d=>`<path d="${d}" fill="none" stroke="#9a9a9a" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  return `<svg viewBox="0 0 ${W} 118" style="width:100%;height:auto;display:block;margin:0 0 8px" aria-hidden="true">
+    <rect x="3" y="3" width="${W-6}" height="112" rx="22" fill="#f3fae9" stroke="#b9d99a" stroke-width="3" stroke-dasharray="10 7"/>
+    <g transform="scale(${k} 1)">${flight("M18 100 C 70 28, 112 124, 172 52 S 262 18, 306 58")}${flight("M394 58 C 446 14, 500 118, 562 54 S 640 18, 684 78")}${flight("M240 100 C 262 70, 300 112, 330 96")}</g>
+    ${[[44,78,.62,38],[132,36,.44,-42],[204,100,.46,70],[292,30,.4,22],[420,28,.42,-28],[530,100,.44,64],[604,34,.58,-55],[664,90,.36,18]].map(([x,y,sc,r])=>eltBug(x*k,y,sc,r)).join("")}
+    <text x="${W/2}" y="${59+fsz*0.35}" text-anchor="middle" font-size="${fsz}" font-weight="700" fill="#b82020" stroke="#fff" stroke-width="7" paint-order="stroke" font-family="${ELT_FONT}">${esc(title)}</text></svg>`;
+}
+function printDecorate(){
+  const pv=document.getElementById("printview"), wide=!pv.querySelector(".tp");
+  const hs=[...pv.querySelectorAll("h1")];
+  pv.dataset.title=hs.length?hs[0].textContent.replace(/^[^0-9A-Za-zÄÖÜäöüß]+/,"").trim():"Ausdruck";
+  hs.forEach(h=>{ const d=document.createElement("div"); d.className="pbanner"; d.innerHTML=printBanner(h.textContent.replace(/^[^0-9A-Za-zÄÖÜäöüß]+/,"").trim(),wide); h.replaceWith(d); });
+  pv.style.fontFamily=ELT_FONT;
+}
+function printOut(){
+  printDecorate();
+  if(ELT_IOS){ printviewPdf(); return; }
+  document.body.classList.add("printing");
+  addEventListener("afterprint",()=>document.body.classList.remove("printing"),{once:true});   /* Safari druckt erst nach dem Aufruf */
+  window.print();
+}
+let h2cLoading=null;
+function loadH2C(){
+  if(window.html2canvas) return Promise.resolve();
+  return h2cLoading??=new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="vendor/html2canvas.min.js";
+    sc.onload=()=>res(); sc.onerror=()=>{ h2cLoading=null; sc.remove(); rej(new Error("Die Druck-Hilfe konnte nicht geladen werden. Bitte mit Internet verbunden einmal neu laden.")); };
+    document.head.appendChild(sc); });
+}
+function pdfBusy(on){
+  let o=document.getElementById("pdfbusy"); if(!on){ if(o) o.remove(); return; }
+  if(!o){ o=document.createElement("div"); o.id="pdfbusy"; o.style.cssText="position:fixed;inset:0;z-index:10002;background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;font:600 18px system-ui;color:#333"; o.textContent="📄 PDF wird erstellt …"; document.body.appendChild(o); }
+}
+const canvasJpg=cv=>{ const bin=atob(cv.toDataURL("image/jpeg",0.9).split(",")[1]), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return {jpg:u,w:cv.width,h:cv.height}; };
+async function printviewPdf(){
+  const pv=document.getElementById("printview"), portrait=!!pv.querySelector(".tp");
+  const title=pv.dataset.title||"Ausdruck";
+  const PW=portrait?1240:1754, PH=portrait?1754:1240, MG=portrait?89:71;   /* A4 mit 150 dpi; Rand 15 mm (hoch) bzw. 12 mm (quer) */
+  const cssW=Math.round((portrait?180:273)*3.7795);                          /* Breite des Druckbereichs in CSS-Pixeln */
+  pdfBusy(true);
+  try{
+    await loadH2C();
+    /* Abschnitte an den Seitenumbruch-Marken (.pb) */
+    const src=pv.querySelector(".tp")||pv, groups=[[]];
+    [...src.childNodes].forEach(ch=>{ if(ch.nodeType===1&&ch.classList.contains("pb")&&!ch.textContent.trim()) groups.push([]); else groups[groups.length-1].push(ch); });
+    const pages=[];
+    for(const g of groups){
+      if(!g.some(n=>n.nodeType===1||(n.textContent||"").trim())) continue;
+      const stage=document.createElement("div"); stage.className="pdfstage"; stage.style.width=cssW+"px"; stage.style.fontFamily=ELT_FONT;
+      const box=portrait?stage.appendChild(Object.assign(document.createElement("div"),{className:"tp"})):stage;
+      g.forEach(n=>box.appendChild(n.cloneNode(true)));
+      document.body.appendChild(stage);
+      const scale=(PW-2*MG)/cssW, pageCss=(PH-2*MG)/scale;
+      /* Zeichnungen (z. B. Sitzplan) so verkleinern, dass sie ganz auf eine Seite passen */
+      stage.querySelectorAll("svg").forEach(sv=>{ const r=sv.getBoundingClientRect(), avail=pageCss-(r.top-stage.getBoundingClientRect().top)-6;
+        if(r.height>avail&&avail>120){ sv.style.width=Math.floor(r.width*avail/r.height)+"px"; sv.style.height="auto"; } });
+      /* mögliche Seitenumbrüche: Unterkanten von Zeilen und Blöcken, damit nichts mitten durchgeschnitten wird */
+      const top=stage.getBoundingClientRect().top;
+      const cuts=[...stage.querySelectorAll("tr,.tq,p,h1,h2,li,svg,table,div")].map(e=>e.getBoundingClientRect().bottom-top).filter(v=>v>0).sort((a,b)=>a-b);
+      let cv; try{ cv=await html2canvas(stage,{scale,backgroundColor:"#ffffff",logging:false}); } finally { stage.remove(); }
+      const totalCss=cv.height/scale; let y=0;
+      while(y<totalCss-1){
+        let end=y+pageCss;
+        if(end<totalCss){ const c=cuts.filter(v=>v>y+pageCss*0.4&&v<=end); if(c.length) end=c[c.length-1]; } else end=totalCss;
+        const pc=document.createElement("canvas"); pc.width=PW; pc.height=PH; const x=pc.getContext("2d");
+        x.fillStyle="#fff"; x.fillRect(0,0,PW,PH);
+        const sy=Math.round(y*scale), sh=Math.max(1,Math.min(cv.height-sy,Math.round((end-y)*scale)));
+        x.drawImage(cv,0,sy,cv.width,sh,MG,MG,cv.width,sh);
+        pages.push(canvasJpg(pc)); y=end;
+      }
+    }
+    if(!pages.length) throw new Error("Die Druckvorlage ist leer.");
+    const blob=eltPdfBlob(pages); pdfBusy(false); pdfShare(blob,title,false);
+  }catch(e){ pdfBusy(false); alert("Das PDF konnte nicht erstellt werden: "+e.message); }
 }
 function vNotes(){
   return `<div class="card"><h2>Notizen</h2>
@@ -2444,9 +2529,7 @@ function printClass(){
   document.getElementById("printview").innerHTML=`<h1>Klassenliste ${esc(c.name)}</h1>
     <p>${c.students.length} Schüler · Stand ${new Date().toLocaleDateString("de-DE")}</p>
     <table><tr><th>#</th><th>Name</th><th>Geburtsdatum</th><th>Religion</th><th>Wohnort</th><th>Eltern</th><th>Telefon</th><th>E-Mail</th><th>Besonderheiten</th></tr>${rows}</table>`;
-  document.body.classList.add("printing");
-  window.print();
-  document.body.classList.remove("printing");
+  printOut();
 }
 
 /* ---------- Sicherung ---------- */
