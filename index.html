@@ -190,7 +190,7 @@ const DAYS = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag"];
 const PERIODS = 8;
 const TABS = [
   ["home","Übersicht"],["plan","Stundenplan"],["cal","Kalender"],["tasks","Aufgaben"],
-  ["events","Termine"],["kasse","Klassenkasse"],["classes","Klassenliste"],["sitz","Sitzplan"],["grades","Noten"],["tests","Schularbeiten"],["fobi","Fortbildungen"],["notes","Notizen"]
+  ["events","Termine"],["kasse","Klassenkasse"],["classes","Klassenliste"],["sitz","Sitzplan"],["grades","Noten"],["elt","Elternsprechtag"],["tests","Schularbeiten"],["fobi","Fortbildungen"],["notes","Notizen"]
 ];
 const EVENT_TYPES = ["Prüfung","Elternabend","Konferenz","Ausflug","Ferien/Frei","Sonstiges"];
 
@@ -198,6 +198,7 @@ let state;
 let tab = "home";
 let openClass = null;
 const sdOpen = new Set();
+const eltOpen = new Set();
 const SFIELDS = [
   ["geburt","Geburtsdatum","date"],
   ["religion","Religion","text"],
@@ -256,7 +257,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="24.11.2026 19:14"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 17:58"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -327,7 +328,7 @@ document.getElementById("nav").onclick = e=>{
 function render(){
   renderNav();
   const m=document.getElementById("main");
-  m.innerHTML = ({home:vHome,plan:vPlan,cal:vCal,tasks:vTasks,events:vEvents,kasse:kasseCard,classes:vClasses,grades:vGrades,sitz:vSitz,tests:vTests,fobi:vFobi,notes:vNotes,settings:vSettings})[tab]();
+  m.innerHTML = ({home:vHome,plan:vPlan,cal:vCal,tasks:vTasks,events:vEvents,kasse:kasseCard,classes:vClasses,grades:vGrades,sitz:vSitz,elt:vElt,tests:vTests,fobi:vFobi,notes:vNotes,settings:vSettings})[tab]();
   bind(m);
   updBk();
 }
@@ -1937,6 +1938,49 @@ function printFobi(){
 }
 
 /* ---------- Notizen ---------- */
+/* ---------- Elternsprechtag ---------- */
+/* Pro Schüler und Fach eine Notiz (s.elt[schlüssel]); der Notenschnitt wird aus dem Reiter „Noten“ vorgeschlagen, wenn dort Noten zum Fach stehen */
+const ELT_FAECHER=[["mathe","Mathematik",/^mathe/],["deutsch","Deutsch",/^deutsch/],["englisch","Englisch",/^engl/],["sach","Sachunterricht",/^sach/],
+  ["kreativ","Kreative Fächer",/kreativ|musik|kunst|werk|zeichn|textil|bildnerisch|gestalt/],["verhalten","Verhalten",/verhalt|mitarbeit|betrag/],["sport","Sport",/^sport|turnen|bewegung/]];
+const eltText=(s,k)=>((s.elt||{})[k]||"").trim();
+const eltCount=s=>ELT_FAECHER.filter(([k])=>eltText(s,k)).length;
+const eltFoerd=s=>ELT_FAECHER.filter(([k])=>eltText(s,k+"_f")).length;   /* Förderbedarf je Fach: s.elt[schlüssel+"_f"] */
+const eltSummary=s=>`· ${eltCount(s)} von ${ELT_FAECHER.length} Fächern notiert`+(eltFoerd(s)?` · ⚠ Förderbedarf in ${eltFoerd(s)} ${eltFoerd(s)>1?"Fächern":"Fach"}`:"");
+function eltAvg(s,re){ const gs=s.grades.filter(g=>re.test(fachOf(g).toLowerCase())), a=wavg(gs); return gs.length&&a!=null?{a,n:gs.length}:null; }
+function vElt(){
+  if(!openClass&&state.classes.length) openClass=state.classes[0].id;
+  const c=state.classes.find(x=>x.id===openClass);
+  if(!c) return `<div class="card"><h2>${esc(lab("elt"))}</h2><span class="empty">Lege zuerst unter „Klassenliste“ eine Klasse an.</span></div>`;
+  return `<div class="card"><h2>${esc(lab("elt"))} – ${esc(c.name)}</h2>
+    <p class="sub">Pro Schüler und Fach eine Notiz für das Elterngespräch und, in der zweiten Spalte, der Förderbedarf. Alles wird automatisch gespeichert. „Ø“ ist der Notenschnitt aus dem Reiter „Noten“, wenn dort Noten zum Fach stehen.</p>
+    <div class="row">${state.classes.map(x=>`<button class="btn ${x.id===openClass?"":"ghost"}" data-open="${x.id}">${esc(x.name)}</button>`).join("")}</div>
+    <div class="row"><button class="btn ghost" data-elt-toggle="open">Alle aufklappen</button><button class="btn ghost" data-elt-toggle="close">Alle zuklappen</button>
+      <button class="btn ghost" data-elt-print="all">🖨 Alle Schüler drucken</button></div></div>
+  ${c.students.map(s=>`<div class="card"><details ${eltOpen.has(s.id)?"open":""} ontoggle="this.open?eltOpen.add('${s.id}'):eltOpen.delete('${s.id}')">
+    <summary style="cursor:pointer;font-weight:700;font-size:1.05rem">${esc(s.name)} <span class="sub" data-elt-cnt="${s.id}">${eltSummary(s)}</span></summary>
+    ${ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re), f=eltText(s,k+"_f");
+      return `<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:10px">
+        <b>${l}</b>${a?` <span class="sub">Ø ${fmtN(a.a)} (${a.n} ${a.n>1?"Noten":"Note"})</span>`:""}
+        <div class="grid" style="gap:10px;margin-top:4px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <label class="sub">Notizen<textarea data-elt="${k}" data-id="${s.id}" style="min-height:64px" placeholder="Notizen für das Gespräch …">${esc((s.elt||{})[k]||"")}</textarea></label>
+          <label class="sub">Förderbedarf<textarea data-elt="${k}_f" data-id="${s.id}" style="min-height:64px;${f?"border-color:#e08a00;background:#fff4de":""}" placeholder="Förderbedarf, Maßnahmen …">${esc((s.elt||{})[k+"_f"]||"")}</textarea></label>
+        </div></div>`; }).join("")}
+    <div class="row" style="margin-top:8px"><button class="btn ghost" data-elt-print="${s.id}">🖨 Dieses Blatt drucken</button></div>
+  </details></div>`).join("")||'<div class="card"><p class="empty">In dieser Klasse gibt es noch keine Schüler (unter „Klassenliste“ anlegen).</p></div>'}`;
+}
+/* Druck: pro Schüler eine Seite (Hochformat), Fach links, Notizen rechts */
+function eltPrint(sid){
+  const c=state.classes.find(x=>x.id===openClass); if(!c) return;
+  const list=sid==="all"?c.students:c.students.filter(s=>s.id===sid); if(!list.length) return;
+  const heute=new Date().toLocaleDateString("de-DE");
+  document.getElementById("printview").innerHTML=`<div class="tp" style="font-size:11pt">`+list.map((s,i)=>`<div class="${i<list.length-1?"pb":""}">
+    <h1>Elternsprechtag – ${esc(s.name)}</h1><p>Klasse ${esc(c.name)} · Stand ${heute}</p>
+    <table style="width:100%;border-collapse:collapse;font-size:11pt"><tr><th style="width:18%;border:1px solid #888;padding:6px;text-align:left;background:#eee">Fach</th><th style="border:1px solid #888;padding:6px;text-align:left;background:#eee">Notizen</th><th style="width:32%;border:1px solid #888;padding:6px;text-align:left;background:#eee">Förderbedarf</th></tr>${ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re);
+      return `<tr><td style="border:1px solid #888;padding:8px;vertical-align:top;font-weight:700">${l}${a?`<br><span style="font-weight:400">Ø ${fmtN(a.a)}</span>`:""}</td>
+        <td style="border:1px solid #888;padding:8px;height:62px;vertical-align:top;white-space:pre-wrap">${esc(eltText(s,k))||"&nbsp;"}</td>
+        <td style="border:1px solid #888;padding:8px;vertical-align:top;white-space:pre-wrap">${esc(eltText(s,k+"_f"))||"&nbsp;"}</td></tr>`; }).join("")}</table></div>`).join("")+`</div>`;
+  document.body.classList.add("printing"); window.print(); document.body.classList.remove("printing");
+}
 function vNotes(){
   return `<div class="card"><h2>Notizen</h2>
     <textarea id="notes" placeholder="Ideen, Unterrichtsplanung, Elterngespräche …">${esc(state.notes)}</textarea></div>`;
@@ -1944,6 +1988,15 @@ function vNotes(){
 
 /* ---------- Events ---------- */
 function bind(m){
+  m.querySelectorAll("[data-elt]").forEach(i=>i.oninput=()=>{
+    const c=state.classes.find(x=>x.id===openClass), st=c&&c.students.find(x=>x.id===i.dataset.id); if(!st) return;
+    (st.elt??={})[i.dataset.elt]=i.value; save();
+    const cnt=m.querySelector(`[data-elt-cnt="${st.id}"]`); if(cnt) cnt.textContent=eltSummary(st);
+    if(i.dataset.elt.endsWith("_f")){ i.style.borderColor=i.value.trim()?"#e08a00":""; i.style.background=i.value.trim()?"#fff4de":""; } });
+  m.querySelectorAll("[data-elt-print]").forEach(b=>b.onclick=()=>eltPrint(b.dataset.eltPrint));
+  m.querySelectorAll("[data-elt-toggle]").forEach(b=>b.onclick=()=>{
+    const c=state.classes.find(x=>x.id===openClass); if(!c) return;
+    if(b.dataset.eltToggle==="open") c.students.forEach(s=>eltOpen.add(s.id)); else eltOpen.clear(); render(); });
   m.querySelectorAll("[data-tt]").forEach(i=>i.oninput=()=>{
     const k=i.dataset.tt; (state.timetable[k]??={})[i.dataset.f]=i.value; save();
   });
