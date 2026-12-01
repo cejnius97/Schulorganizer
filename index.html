@@ -199,6 +199,7 @@ let tab = "home";
 let openClass = null;
 const sdOpen = new Set();
 const eltOpen = new Set();
+let eltSel = null;   /* im Auswahlfeld „Einzeln ausdrucken“ gewählter Schüler */
 const SFIELDS = [
   ["geburt","Geburtsdatum","date"],
   ["religion","Religion","text"],
@@ -257,7 +258,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 18:00"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 18:02"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1956,6 +1957,9 @@ function vElt(){
   return `<div class="card"><h2>${esc(lab("elt"))} – ${esc(c.name)}</h2>
     <p class="sub">Pro Schüler und Fach eine Notiz für das Elterngespräch und, in der zweiten Spalte, der Förderbedarf: Häkchen setzen und bei Bedarf Maßnahmen dazuschreiben. Alles wird automatisch gespeichert. „Ø“ ist der Notenschnitt aus dem Reiter „Noten“, wenn dort Noten zum Fach stehen.</p>
     <div class="row">${state.classes.map(x=>`<button class="btn ${x.id===openClass?"":"ghost"}" data-open="${x.id}">${esc(x.name)}</button>`).join("")}</div>
+    ${c.students.length?`<div class="row" style="align-items:end"><label style="flex:2 1 240px">Schüler zum Einzeln-Ausdrucken
+        <select id="eltsel">${c.students.map(s=>`<option value="${s.id}" ${(c.students.some(x=>x.id===eltSel)?eltSel:c.students[0].id)===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
+      <button class="btn" data-elt-print-sel="1" style="flex:0 0 auto">🖨 Einzeln ausdrucken</button></div>`:""}
     <div class="row"><button class="btn ghost" data-elt-toggle="open">Alle aufklappen</button><button class="btn ghost" data-elt-toggle="close">Alle zuklappen</button>
       <button class="btn ghost" data-elt-print="all">🖨 Alle Schüler drucken</button></div></div>
   ${c.students.map(s=>`<div class="card"><details ${eltOpen.has(s.id)?"open":""} ontoggle="this.open?eltOpen.add('${s.id}'):eltOpen.delete('${s.id}')">
@@ -2007,6 +2011,8 @@ function bind(m){
     const ta=m.querySelector(`[data-elt="${cb.dataset.eltc}_f"][data-id="${st.id}"]`), has=eltHas(st,cb.dataset.eltc);
     if(ta){ ta.style.borderColor=has?"#e08a00":""; ta.style.background=has?"#fff4de":""; } });
   m.querySelectorAll("[data-elt-print]").forEach(b=>b.onclick=()=>eltPrint(b.dataset.eltPrint));
+  const esel=m.querySelector("#eltsel"); if(esel){ esel.onchange=()=>{ eltSel=esel.value; };
+    m.querySelectorAll("[data-elt-print-sel]").forEach(b=>b.onclick=()=>{ eltSel=esel.value; eltPrint(esel.value); }); }
   m.querySelectorAll("[data-elt-toggle]").forEach(b=>b.onclick=()=>{
     const c=state.classes.find(x=>x.id===openClass); if(!c) return;
     if(b.dataset.eltToggle==="open") c.students.forEach(s=>eltOpen.add(s.id)); else eltOpen.clear(); render(); });
