@@ -144,6 +144,9 @@ li.done .t{text-decoration:line-through;color:var(--muted)}
 .pdfstage .tp .o{padding-left:18px}
 @media print{
   @page test{size:A4 portrait;margin:15mm}
+  @page hoch{size:A4 portrait;margin:12mm}
+  body.printing .hoch{page:hoch}
+  body.printing .hoch svg{max-height:240mm;width:auto!important;max-width:100%}
   body.printing .tp{page:test;font-size:15pt;line-height:1.5}
   .tp h1{font-size:22pt;margin:0 0 6px}
   .tp .tq{margin-bottom:12px;page-break-inside:avoid}
@@ -270,7 +273,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 20:11"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 20:16"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1841,7 +1844,7 @@ function szPrint(){
   const {c,p}=szCtx(); const src=document.getElementById("szsvg"); if(!src) return;
   const svg=src.cloneNode(true); svg.querySelectorAll(".sel").forEach(g=>g.classList.remove("sel")); svg.querySelectorAll("[data-empty]").forEach(g=>g.remove());
   svg.setAttribute("style","width:100%;height:auto;border:2px solid #000");
-  document.getElementById("printview").innerHTML=`<h1>Sitzplan ${esc(c.name)}</h1><p>Raum ${p.w} × ${p.h} m · Stand ${new Date().toLocaleDateString("de-DE")}</p>`+svg.outerHTML;
+  document.getElementById("printview").innerHTML=`<div class="hoch"><h1>Sitzplan ${esc(c.name)}</h1><p>Raum ${p.w} × ${p.h} m · Stand ${new Date().toLocaleDateString("de-DE")}</p>${svg.outerHTML.replace(/(id="|url\(#)(sz[A-Za-z0-9]+)/g,"$1$2-druck")}</div>`;   /* eigene IDs, sonst greift der Druck auf Muster des versteckten Plans zu */
   printOut();
 }
 function bindSitz(m){
@@ -2274,7 +2277,7 @@ function printBanner(title,wide){
     <text x="${W/2}" y="${59+fsz*0.35}" text-anchor="middle" font-size="${fsz}" font-weight="700" fill="#b82020" stroke="#fff" stroke-width="7" paint-order="stroke" font-family="${ELT_FONT}">${esc(title)}</text></svg>`;
 }
 function printDecorate(){
-  const pv=document.getElementById("printview"), wide=!pv.querySelector(".tp");
+  const pv=document.getElementById("printview"), wide=!pv.querySelector(".tp,.hoch");
   const hs=[...pv.querySelectorAll("h1")];
   pv.dataset.title=hs.length?hs[0].textContent.replace(/^[^0-9A-Za-zÄÖÜäöüß]+/,"").trim():"Ausdruck";
   hs.forEach(h=>{ const d=document.createElement("div"); d.className="pbanner"; d.innerHTML=printBanner(h.textContent.replace(/^[^0-9A-Za-zÄÖÜäöüß]+/,"").trim(),wide); h.replaceWith(d); });
@@ -2300,7 +2303,7 @@ function pdfBusy(on){
 }
 const canvasJpg=cv=>{ const bin=atob(cv.toDataURL("image/jpeg",0.9).split(",")[1]), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return {jpg:u,w:cv.width,h:cv.height}; };
 async function printviewPdf(){
-  const pv=document.getElementById("printview"), portrait=!!pv.querySelector(".tp");
+  const pv=document.getElementById("printview"), portrait=!!pv.querySelector(".tp,.hoch"), isTp=!!pv.querySelector(".tp");
   const title=pv.dataset.title||"Ausdruck";
   const PW=portrait?1240:1754, PH=portrait?1754:1240, MG=portrait?89:71;   /* A4 mit 150 dpi; Rand 15 mm (hoch) bzw. 12 mm (quer) */
   const cssW=Math.round((portrait?180:273)*3.7795);                          /* Breite des Druckbereichs in CSS-Pixeln */
@@ -2314,7 +2317,7 @@ async function printviewPdf(){
     for(const g of groups){
       if(!g.some(n=>n.nodeType===1||(n.textContent||"").trim())) continue;
       const stage=document.createElement("div"); stage.className="pdfstage"; stage.style.width=cssW+"px"; stage.style.fontFamily=ELT_FONT;
-      const box=portrait?stage.appendChild(Object.assign(document.createElement("div"),{className:"tp"})):stage;
+      const box=isTp?stage.appendChild(Object.assign(document.createElement("div"),{className:"tp"})):stage;
       g.forEach(n=>box.appendChild(n.cloneNode(true)));
       document.body.appendChild(stage);
       const scale=(PW-2*MG)/cssW, pageCss=(PH-2*MG)/scale;
