@@ -258,7 +258,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 19:52"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 19:55"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1941,8 +1941,9 @@ function printFobi(){
 /* ---------- Notizen ---------- */
 /* ---------- Elternsprechtag ---------- */
 /* Pro Schüler und Fach eine Notiz (s.elt[schlüssel]); der Notenschnitt wird aus dem Reiter „Noten“ vorgeschlagen, wenn dort Noten zum Fach stehen */
-const ELT_FAECHER=[["mathe","Mathematik",/^mathe/],["deutsch","Deutsch",/^deutsch/],["englisch","Englisch",/^engl/],["sach","Sachunterricht",/^sach/],
-  ["kreativ","Kreative Fächer",/kreativ|musik|kunst|werk|zeichn|textil|bildnerisch|gestalt/],["verhalten","Verhalten",/verhalt|mitarbeit|betrag/],["sport","Sport",/^sport|turnen|bewegung/]];
+/* Reihenfolge = Reihenfolge im Gespräch und im Ausdruck; Verhalten steht bewusst oben */
+const ELT_FAECHER=[["verhalten","Verhalten",/verhalt|mitarbeit|betrag/],["mathe","Mathematik",/^mathe/],["deutsch","Deutsch",/^deutsch/],["englisch","Englisch",/^engl/],["sach","Sachunterricht",/^sach/],
+  ["kreativ","Kreative Fächer",/kreativ|musik|kunst|werk|zeichn|textil|bildnerisch|gestalt/],["sport","Sport",/^sport|turnen|bewegung/]];
 const eltText=(s,k)=>((s.elt||{})[k]||"").trim();
 const eltCount=s=>ELT_FAECHER.filter(([k])=>eltText(s,k)).length;
 /* Förderbedarf je Fach: Häkchen s.elt[schlüssel+"_c"] und/oder Text s.elt[schlüssel+"_f"] */
