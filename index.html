@@ -258,7 +258,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 18:02"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 18:05"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1976,17 +1976,39 @@ function vElt(){
     <div class="row" style="margin-top:8px"><button class="btn ghost" data-elt-print="${s.id}">🖨 Dieses Blatt drucken</button></div>
   </details></div>`).join("")||'<div class="card"><p class="empty">In dieser Klasse gibt es noch keine Schüler (unter „Klassenliste“ anlegen).</p></div>'}`;
 }
-/* Druck: pro Schüler eine Seite (Hochformat), Fach links, Notizen rechts */
+/* Druck: pro Schüler eine Seite (Hochformat). Kopfzeile mit herumfliegenden Marienkäfern, kindliche Schrift, Tabelle Fach | Notizen | Förderbedarf */
+const ELT_FONT="'Comic Sans MS','Chalkboard SE','Marker Felt','Segoe Print','Ink Free',cursive";
+const ELT_ICON={mathe:"🔢",deutsch:"📖",englisch:"🌍",sach:"🌳",kreativ:"🎨",verhalten:"😊",sport:"⚽"};
+const ELT_BUG=`<ellipse cx="7" cy="31" rx="14" ry="7" transform="rotate(-32 7 31)" fill="#d6ecff" stroke="#7a9db8" stroke-width="1.6"/><ellipse cx="57" cy="31" rx="14" ry="7" transform="rotate(32 57 31)" fill="#d6ecff" stroke="#7a9db8" stroke-width="1.6"/>
+  <path d="M28 8l-6-7M36 8l6-7" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="32" cy="15" r="9" fill="#222"/><circle cx="28.5" cy="13" r="2" fill="#fff"/><circle cx="35.5" cy="13" r="2" fill="#fff"/>
+  <ellipse cx="32" cy="39" rx="22" ry="23" fill="#d62828" stroke="#222" stroke-width="3"/><ellipse cx="24" cy="26" rx="7" ry="4" fill="#fff" opacity=".25" transform="rotate(-25 24 26)"/><path d="M32 16v46" stroke="#222" stroke-width="3"/>
+  <circle cx="21" cy="33" r="5" fill="#222"/><circle cx="43" cy="33" r="5" fill="#222"/><circle cx="20" cy="49" r="4" fill="#222"/><circle cx="44" cy="49" r="4" fill="#222"/>`;
+const eltBug=(x,y,sc,rot)=>`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc}) translate(-32 -38)">${ELT_BUG}</g>`;
+function eltHeader(){
+  const flight=d=>`<path d="${d}" fill="none" stroke="#9a9a9a" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 700 118" style="width:100%;height:auto;display:block" aria-hidden="true">
+    <rect x="3" y="3" width="694" height="112" rx="22" fill="#f3fae9" stroke="#b9d99a" stroke-width="3" stroke-dasharray="10 7"/>
+    ${flight("M18 100 C 70 28, 112 124, 172 52 S 262 18, 306 58")}${flight("M394 58 C 446 14, 500 118, 562 54 S 640 18, 684 78")}${flight("M240 100 C 262 70, 300 112, 330 96")}
+    ${eltBug(44,78,0.62,38)}${eltBug(132,36,0.44,-42)}${eltBug(204,100,0.46,70)}${eltBug(292,30,0.4,22)}
+    ${eltBug(420,28,0.42,-28)}${eltBug(530,100,0.44,64)}${eltBug(604,34,0.58,-55)}${eltBug(664,90,0.36,18)}
+    <text x="350" y="74" text-anchor="middle" font-size="44" font-weight="700" fill="#b82020" stroke="#fff" stroke-width="7" paint-order="stroke" font-family="${ELT_FONT}">Elternsprechtag</text></svg>`;
+}
 function eltPrint(sid){
   const c=state.classes.find(x=>x.id===openClass); if(!c) return;
   const list=sid==="all"?c.students:c.students.filter(s=>s.id===sid); if(!list.length) return;
   const heute=new Date().toLocaleDateString("de-DE");
-  document.getElementById("printview").innerHTML=`<div class="tp" style="font-size:11pt">`+list.map((s,i)=>`<div class="${i<list.length-1?"pb":""}">
-    <h1>Elternsprechtag – ${esc(s.name)}</h1><p>Klasse ${esc(c.name)} · Stand ${heute}</p>
-    <table style="width:100%;border-collapse:collapse;font-size:11pt"><tr><th style="width:18%;border:1px solid #888;padding:6px;text-align:left;background:#eee">Fach</th><th style="border:1px solid #888;padding:6px;text-align:left;background:#eee">Notizen</th><th style="width:32%;border:1px solid #888;padding:6px;text-align:left;background:#eee">Förderbedarf</th></tr>${ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re);
-      return `<tr><td style="border:1px solid #888;padding:8px;vertical-align:top;font-weight:700">${l}${a?`<br><span style="font-weight:400">Ø ${fmtN(a.a)}</span>`:""}</td>
-        <td style="border:1px solid #888;padding:8px;height:62px;vertical-align:top;white-space:pre-wrap">${esc(eltText(s,k))||"&nbsp;"}</td>
-        <td style="border:1px solid #888;padding:8px;vertical-align:top;white-space:pre-wrap">${((s.elt||{})[k+"_c"]?"☑ Förderbedarf":"☐")+(eltText(s,k+"_f")?"\n"+esc(eltText(s,k+"_f")):"")}</td></tr>`; }).join("")}</table></div>`).join("")+`</div>`;
+  const cell="border:0;border-bottom:1.5px dashed #e3a8a2;border-right:1.5px dashed #e3a8a2;padding:9px 10px;vertical-align:top";
+  document.getElementById("printview").innerHTML=`<div class="tp" style="font-size:12pt;font-family:${ELT_FONT};-webkit-print-color-adjust:exact;print-color-adjust:exact">`+list.map((s,i)=>`<div class="${i<list.length-1?"pb":""}">
+    ${eltHeader()}
+    <div style="font-size:26pt;font-weight:700;color:#b82020;margin:10px 0 0;line-height:1.15">${esc(s.name)}</div>
+    <div style="margin:0 0 10px;color:#555">Klasse ${esc(c.name)} · ${heute}</div>
+    <div style="border:2px solid #e3a8a2;border-radius:16px;overflow:hidden"><table style="width:100%;border-collapse:collapse;font-size:12pt;font-family:${ELT_FONT}">
+      <tr><th style="width:25%;text-align:left;background:#fde3e0;padding:8px 10px;border:0;border-bottom:2px solid #e3a8a2;border-right:1.5px dashed #e3a8a2">Fach</th><th style="text-align:left;background:#fde3e0;padding:8px 10px;border:0;border-bottom:2px solid #e3a8a2;border-right:1.5px dashed #e3a8a2">Notizen</th><th style="width:30%;text-align:left;background:#fde3e0;padding:8px 10px;border:0;border-bottom:2px solid #e3a8a2">Förderbedarf</th></tr>
+      ${ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re);
+        return `<tr><td style="${cell};font-weight:700">${ELT_ICON[k]||""} ${l}${a?`<br><span style="font-weight:400;color:#555">Ø ${fmtN(a.a)}</span>`:""}</td>
+          <td style="${cell};height:66px;white-space:pre-wrap">${esc(eltText(s,k))||"&nbsp;"}</td>
+          <td style="${cell};border-right:0;white-space:pre-wrap">${((s.elt||{})[k+"_c"]?"☑ Förderbedarf":"☐")+(eltText(s,k+"_f")?"\n"+esc(eltText(s,k+"_f")):"")}</td></tr>`; }).join("")}
+    </table></div></div>`).join("")+`</div>`;
   document.body.classList.add("printing"); window.print(); document.body.classList.remove("printing");
 }
 function vNotes(){
