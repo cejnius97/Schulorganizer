@@ -258,7 +258,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 18:05"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 19:35"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1996,6 +1996,7 @@ function eltHeader(){
 function eltPrint(sid){
   const c=state.classes.find(x=>x.id===openClass); if(!c) return;
   const list=sid==="all"?c.students:c.students.filter(s=>s.id===sid); if(!list.length) return;
+  if(ELT_IOS){ eltPdfShare(c,list,(sid==="all"?"Elternsprechtag "+c.name:"Elternsprechtag "+list[0].name)); return; }
   const heute=new Date().toLocaleDateString("de-DE");
   const cell="border:0;border-bottom:1.5px dashed #e3a8a2;border-right:1.5px dashed #e3a8a2;padding:9px 10px;vertical-align:top";
   document.getElementById("printview").innerHTML=`<div class="tp" style="font-size:12pt;font-family:${ELT_FONT};-webkit-print-color-adjust:exact;print-color-adjust:exact">`+list.map((s,i)=>`<div class="${i<list.length-1?"pb":""}">
@@ -2009,7 +2010,124 @@ function eltPrint(sid){
           <td style="${cell};height:66px;white-space:pre-wrap">${esc(eltText(s,k))||"&nbsp;"}</td>
           <td style="${cell};border-right:0;white-space:pre-wrap">${((s.elt||{})[k+"_c"]?"☑ Förderbedarf":"☐")+(eltText(s,k+"_f")?"\n"+esc(eltText(s,k+"_f")):"")}</td></tr>`; }).join("")}
     </table></div></div>`).join("")+`</div>`;
-  document.body.classList.add("printing"); window.print(); document.body.classList.remove("printing");
+  document.body.classList.add("printing");
+  addEventListener("afterprint",()=>document.body.classList.remove("printing"),{once:true});   /* Safari druckt erst nach dem Aufruf */
+  window.print();
+}
+/* ---------- Elternsprechtag als PDF (iPad/iPhone) ----------
+   iOS führt window.print() in einer Home-Bildschirm-App nicht aus. Deshalb wird das Blatt auf eine Zeichenfläche gemalt,
+   als PDF gespeichert und an das Teilen-Menü übergeben (dort „Drucken“ oder „In Dateien sichern“). */
+const ELT_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function eltRenderPages(c,list){
+  const W=1240,H=1754,M=90,CW=W-2*M,F=ELT_FONT,heute=new Date().toLocaleDateString("de-DE");
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
+  const out=[];
+  const start=()=>{ ctx.setTransform(1,0,0,1,0,0); ctx.setLineDash([]); ctx.globalAlpha=1; ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H); };
+  const finish=()=>{ const bin=atob(cv.toDataURL("image/jpeg",0.9).split(",")[1]), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); out.push({jpg:u,w:W,h:H}); };
+  const rr=(x,y,w,h,r)=>{ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); };
+  const line=(x1,y1,x2,y2)=>{ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); };
+  const wrap=(t,maxW)=>{ const o=[]; String(t||"").split("\n").forEach(par=>{ let ln=""; par.split(/\s+/).forEach(w=>{ const tt=ln?ln+" "+w:w; if(ln&&ctx.measureText(tt).width>maxW){ o.push(ln); ln=w; } else ln=tt; }); o.push(ln); }); while(o.length&&!o[o.length-1]) o.pop(); return o; };
+  const bug=(x,y,sc,r)=>{ ctx.save(); ctx.translate(x,y); ctx.rotate(r*Math.PI/180); ctx.scale(sc,sc); ctx.translate(-32,-38);
+    const el=(cx,cy,rx,ry,rot,fill,stroke,lw)=>{ ctx.beginPath(); ctx.ellipse(cx,cy,rx,ry,rot*Math.PI/180,0,2*Math.PI); if(fill){ ctx.fillStyle=fill; ctx.fill(); } if(stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=lw; ctx.stroke(); } };
+    const ci=(cx,cy,rad,fill)=>{ ctx.beginPath(); ctx.arc(cx,cy,rad,0,2*Math.PI); ctx.fillStyle=fill; ctx.fill(); };
+    el(7,31,14,7,-32,"#d6ecff","#7a9db8",1.6); el(57,31,14,7,32,"#d6ecff","#7a9db8",1.6);
+    ctx.strokeStyle="#222"; ctx.lineWidth=3; ctx.lineCap="round"; line(28,8,22,1); line(36,8,42,1);
+    ci(32,15,9,"#222"); ci(28.5,13,2,"#fff"); ci(35.5,13,2,"#fff");
+    el(32,39,22,23,0,"#d62828","#222",3); ctx.globalAlpha=.25; el(24,26,7,4,-25,"#fff"); ctx.globalAlpha=1;
+    ctx.strokeStyle="#222"; ctx.lineWidth=3; line(32,16,32,62);
+    ci(21,33,5,"#222"); ci(43,33,5,"#222"); ci(20,49,4,"#222"); ci(44,49,4,"#222"); ctx.restore(); };
+  const header=(x0,y0,w)=>{ const k=w/700; ctx.save(); ctx.translate(x0,y0); ctx.scale(k,k);
+    rr(3,3,694,112,22); ctx.fillStyle="#f3fae9"; ctx.fill(); ctx.setLineDash([10,7]); ctx.lineWidth=3; ctx.strokeStyle="#b9d99a"; ctx.stroke();
+    ctx.setLineDash([1,7]); ctx.lineCap="round"; ctx.lineWidth=2; ctx.strokeStyle="#9a9a9a";
+    ["M18 100 C 70 28, 112 124, 172 52 S 262 18, 306 58","M394 58 C 446 14, 500 118, 562 54 S 640 18, 684 78","M240 100 C 262 70, 300 112, 330 96"].forEach(d=>{ try{ ctx.stroke(new Path2D(d)); }catch(e){} });
+    ctx.setLineDash([]);
+    [[44,78,.62,38],[132,36,.44,-42],[204,100,.46,70],[292,30,.4,22],[420,28,.42,-28],[530,100,.44,64],[604,34,.58,-55],[664,90,.36,18]].forEach(b=>bug(...b));
+    ctx.font=`bold 44px ${F}`; ctx.textAlign="center"; ctx.textBaseline="alphabetic"; ctx.lineJoin="round"; ctx.lineWidth=7; ctx.strokeStyle="#fff";
+    ctx.strokeText("Elternsprechtag",350,74); ctx.fillStyle="#b82020"; ctx.fillText("Elternsprechtag",350,74);
+    ctx.restore(); return y0+118*k; };
+  const fs=26, lh=36, pad=16, th=60, cols=[.25*CW,.45*CW,.30*CW], colX=[0,cols[0],cols[0]+cols[1]];
+  list.forEach(s=>{
+    /* Zeilen vorbereiten (Text umbrechen) */
+    const rows=ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re);
+      ctx.font=`bold ${fs}px ${F}`; const c1=wrap(`${ELT_ICON[k]||""} ${l}`,cols[0]-2*pad);
+      ctx.font=`${fs}px ${F}`; const c1b=a?[`Ø ${fmtN(a.a)}`]:[];
+      const c2=wrap(eltText(s,k),cols[1]-2*pad);
+      const c3=wrap(((s.elt||{})[k+"_c"]?"☑ Förderbedarf":"☐")+(eltText(s,k+"_f")?"\n"+eltText(s,k+"_f"):""),cols[2]-2*pad);
+      return {c1,c1b,c2,c3}; });
+    const seg=(rs,y0)=>{   /* ein Tabellenstück mit Kopfzeile und abgerundetem Rahmen */
+      const hh=th+rs.reduce((a,r)=>a+rowH(r),0);
+      ctx.save(); rr(M,y0,CW,hh,24); ctx.clip();
+      ctx.fillStyle="#fde3e0"; ctx.fillRect(M,y0,CW,th);
+      ctx.textAlign="left"; ctx.textBaseline="top"; ctx.font=`bold ${fs}px ${F}`; ctx.fillStyle="#222";
+      ["Fach","Notizen","Förderbedarf"].forEach((t,i)=>ctx.fillText(t,M+colX[i]+pad,y0+16));
+      ctx.setLineDash([]); ctx.strokeStyle="#e3a8a2"; ctx.lineWidth=3; line(M,y0+th,M+CW,y0+th);
+      let yy=y0+th;
+      rs.forEach((r,i)=>{
+        ctx.font=`bold ${fs}px ${F}`; ctx.fillStyle="#222"; r.c1.forEach((t,j)=>ctx.fillText(t,M+pad,yy+pad+j*lh));
+        ctx.font=`${fs}px ${F}`; ctx.fillStyle="#555"; r.c1b.forEach((t,j)=>ctx.fillText(t,M+pad,yy+pad+(r.c1.length+j)*lh));
+        ctx.fillStyle="#222"; r.c2.forEach((t,j)=>ctx.fillText(t,M+colX[1]+pad,yy+pad+j*lh)); r.c3.forEach((t,j)=>ctx.fillText(t,M+colX[2]+pad,yy+pad+j*lh));
+        yy+=rowH(r); if(i<rs.length-1){ ctx.setLineDash([8,6]); ctx.lineWidth=2; ctx.strokeStyle="#e3a8a2"; line(M,yy,M+CW,yy); } });
+      ctx.setLineDash([8,6]); ctx.lineWidth=2; ctx.strokeStyle="#e3a8a2"; line(M+colX[1],y0,M+colX[1],y0+hh); line(M+colX[2],y0,M+colX[2],y0+hh);
+      ctx.restore(); ctx.setLineDash([]); rr(M,y0,CW,hh,24); ctx.lineWidth=3; ctx.strokeStyle="#e3a8a2"; ctx.stroke(); };
+    start(); let y=header(M,60,CW)+26;
+    ctx.textAlign="left"; ctx.textBaseline="top"; ctx.font=`bold 54px ${F}`; ctx.fillStyle="#b82020"; ctx.fillText(s.name,M,y); y+=70;
+    ctx.font=`26px ${F}`; ctx.fillStyle="#555"; ctx.fillText(`Klasse ${c.name} · ${heute}`,M,y); y+=50;
+    /* auf Seiten verteilen: passt eine Zeile nicht mehr, geht es auf einer neuen Seite weiter;
+       eine sehr lange Zeile wird zeilenweise auf mehrere Seiten aufgeteilt (nichts wird abgeschnitten) */
+    const rowH=r=>Math.max(r.min?110:0,Math.max(r.c1.length+r.c1b.length,r.c2.length,r.c3.length)*lh+2*pad);
+    let cur=[], y0=y, yy=y+th;
+    const brk=()=>{ if(cur.length) seg(cur,y0); finish(); start();
+      ctx.textAlign="left"; ctx.textBaseline="top"; ctx.font=`bold 34px ${F}`; ctx.fillStyle="#b82020"; ctx.fillText(s.name+" (Fortsetzung)",M,M);
+      y0=M+60; yy=y0+th; cur=[]; };
+    const queue=rows.map(r=>({...r,min:true}));
+    while(queue.length){
+      const r=queue.shift(), h=rowH(r), room=H-M-yy;
+      if(h<=room){ cur.push(r); yy+=h; continue; }
+      const n=Math.floor((room-2*pad)/lh);
+      if(n>=3){
+        const part={c1:r.c1.slice(0,n),c1b:r.c1b.slice(0,Math.max(0,n-r.c1.length)),c2:r.c2.slice(0,n),c3:r.c3.slice(0,n),min:false};
+        const rest={c1:[...r.c1.filter(t=>t!=="(Forts.)"),"(Forts.)"],c1b:[],c2:r.c2.slice(n),c3:r.c3.slice(n),min:false};
+        cur.push(part); yy+=rowH(part); brk();
+        if(rest.c2.length||rest.c3.length) queue.unshift(rest);
+      } else { brk(); queue.unshift(r); }
+    }
+    seg(cur,y0); finish(); });
+  return out;
+}
+function eltPdfBlob(pages){
+  const enc=new TextEncoder(), parts=[], offs=[]; let len=0;
+  const push=x=>{ const b=typeof x==="string"?enc.encode(x):x; parts.push(b); len+=b.length; };
+  const obj=(n,body)=>{ offs[n]=len; push(n+" 0 obj\n"); body(); push("\nendobj\n"); };
+  push("%PDF-1.4\n");
+  const n=pages.length, kids=pages.map((_,i)=>(3+i*3)+" 0 R").join(" ");
+  obj(1,()=>push("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2,()=>push("<< /Type /Pages /Kids ["+kids+"] /Count "+n+" >>"));
+  pages.forEach((pg,i)=>{ const p=3+i*3, im=p+1, ct=p+2, cs="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+    obj(p,()=>push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 "+im+" 0 R >> >> /Contents "+ct+" 0 R >>"));
+    obj(im,()=>{ push("<< /Type /XObject /Subtype /Image /Width "+pg.w+" /Height "+pg.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+pg.jpg.length+" >>\nstream\n"); push(pg.jpg); push("\nendstream"); });
+    obj(ct,()=>push("<< /Length "+cs.length+" >>\nstream\n"+cs+"\nendstream")); });
+  const total=3+n*3, xref=len;
+  let x="xref\n0 "+total+"\n0000000000 65535 f \n"; for(let i=1;i<total;i++) x+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
+  push(x+"trailer\n<< /Size "+total+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
+  return new Blob(parts,{type:"application/pdf"});
+}
+function eltPdfShare(c,list,title){
+  let blob; try{ blob=eltPdfBlob(eltRenderPages(c,list)); }catch(e){ alert("Das PDF konnte nicht erstellt werden: "+e.message); return; }
+  const name=title.replace(/[\\/:*?"<>|]/g,"-")+".pdf", file=new File([blob],name,{type:"application/pdf"});
+  const offer=()=>{   /* Fallback: zweites Antippen, falls iOS das Teilen ohne frisches Tippen ablehnt */
+    let ov=document.getElementById("eltpdf"); if(ov) ov.remove();
+    ov=document.createElement("div"); ov.id="eltpdf";
+    ov.style.cssText="position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+    ov.innerHTML=`<div style="background:#fff;border-radius:18px;padding:20px;max-width:420px;width:100%;text-align:center;font:16px system-ui"><b>Das PDF ist fertig.</b><p style="margin:8px 0 14px">Tippe auf „Teilen / Drucken“ und wähle dann „Drucken“ oder „In Dateien sichern“.</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" data-a="share">📤 Teilen / Drucken</button><button class="btn ghost" data-a="dl">Herunterladen</button><button class="btn ghost" data-a="x">Schließen</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('[data-a="share"]').onclick=()=>{ if(navigator.share) navigator.share({files:[file],title}).then(()=>ov.remove()).catch(e=>{ if(e&&e.name==="AbortError") return; download(); }); else download(); };
+    ov.querySelector('[data-a="dl"]').onclick=()=>download();
+    ov.querySelector('[data-a="x"]').onclick=()=>ov.remove(); };
+  const download=()=>{ const u=URL.createObjectURL(blob), a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); };
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    navigator.share({files:[file],title}).catch(e=>{ if(e&&e.name==="AbortError") return; offer(); });
+  } else offer();
 }
 function vNotes(){
   return `<div class="card"><h2>Notizen</h2>
