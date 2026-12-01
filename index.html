@@ -270,7 +270,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 19:59"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="01.12.2026 20:03"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -2217,7 +2217,25 @@ function pdfShare(blob,title,direct){
 /* ---------- Drucken: am PC der Druckdialog, auf iPad/iPhone ein PDF über das Teilen-Menü ----------
    iOS führt window.print() in einer Home-Bildschirm-App nicht aus. Die Druckvorlage (#printview) wird deshalb mit html2canvas
    (vendor/html2canvas.min.js, MIT-Lizenz, wird erst bei Bedarf geladen) in Bilder umgewandelt und als PDF ausgegeben. */
+/* Einheitliche Kopfzeile für alle Ausdrucke: Banner mit fliegenden Marienkäfern, Titel in kindlicher Schrift */
+function printBanner(title,wide){
+  const W=wide?1000:700, k=W/700, fsz=Math.round(Math.max(22,Math.min(44,(W*0.6)/(Math.max(6,title.length)*0.55))));
+  const flight=d=>`<path d="${d}" fill="none" stroke="#9a9a9a" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  return `<svg viewBox="0 0 ${W} 118" style="width:100%;height:auto;display:block;margin:0 0 8px" aria-hidden="true">
+    <rect x="3" y="3" width="${W-6}" height="112" rx="22" fill="#f3fae9" stroke="#b9d99a" stroke-width="3" stroke-dasharray="10 7"/>
+    <g transform="scale(${k} 1)">${flight("M18 100 C 70 28, 112 124, 172 52 S 262 18, 306 58")}${flight("M394 58 C 446 14, 500 118, 562 54 S 640 18, 684 78")}${flight("M240 100 C 262 70, 300 112, 330 96")}</g>
+    ${[[44,78,.62,38],[132,36,.44,-42],[204,100,.46,70],[292,30,.4,22],[420,28,.42,-28],[530,100,.44,64],[604,34,.58,-55],[664,90,.36,18]].map(([x,y,sc,r])=>eltBug(x*k,y,sc,r)).join("")}
+    <text x="${W/2}" y="${59+fsz*0.35}" text-anchor="middle" font-size="${fsz}" font-weight="700" fill="#b82020" stroke="#fff" stroke-width="7" paint-order="stroke" font-family="${ELT_FONT}">${esc(title)}</text></svg>`;
+}
+function printDecorate(){
+  const pv=document.getElementById("printview"), wide=!pv.querySelector(".tp");
+  const hs=[...pv.querySelectorAll("h1")];
+  pv.dataset.title=hs.length?hs[0].textContent.replace(/^[^0-9A-Za-zÄÖÜäöüß]+/,"").trim():"Ausdruck";
+  hs.forEach(h=>{ const d=document.createElement("div"); d.className="pbanner"; d.innerHTML=printBanner(h.textContent.replace(/^[^0-9A-Za-zÄÖÜäöüß]+/,"").trim(),wide); h.replaceWith(d); });
+  pv.style.fontFamily=ELT_FONT;
+}
 function printOut(){
+  printDecorate();
   if(ELT_IOS){ printviewPdf(); return; }
   document.body.classList.add("printing");
   addEventListener("afterprint",()=>document.body.classList.remove("printing"),{once:true});   /* Safari druckt erst nach dem Aufruf */
@@ -2237,7 +2255,7 @@ function pdfBusy(on){
 const canvasJpg=cv=>{ const bin=atob(cv.toDataURL("image/jpeg",0.9).split(",")[1]), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return {jpg:u,w:cv.width,h:cv.height}; };
 async function printviewPdf(){
   const pv=document.getElementById("printview"), portrait=!!pv.querySelector(".tp");
-  const title=(((pv.querySelector("h1")||{}).textContent||"").replace(/^[^0-9A-Za-zÄÖÜäöüß]+/,"").trim())||"Ausdruck";
+  const title=pv.dataset.title||"Ausdruck";
   const PW=portrait?1240:1754, PH=portrait?1754:1240, MG=portrait?89:71;   /* A4 mit 150 dpi; Rand 15 mm (hoch) bzw. 12 mm (quer) */
   const cssW=Math.round((portrait?180:273)*3.7795);                          /* Breite des Druckbereichs in CSS-Pixeln */
   pdfBusy(true);
@@ -2249,7 +2267,7 @@ async function printviewPdf(){
     const pages=[];
     for(const g of groups){
       if(!g.some(n=>n.nodeType===1||(n.textContent||"").trim())) continue;
-      const stage=document.createElement("div"); stage.className="pdfstage"; stage.style.width=cssW+"px";
+      const stage=document.createElement("div"); stage.className="pdfstage"; stage.style.width=cssW+"px"; stage.style.fontFamily=ELT_FONT;
       const box=portrait?stage.appendChild(Object.assign(document.createElement("div"),{className:"tp"})):stage;
       g.forEach(n=>box.appendChild(n.cloneNode(true)));
       document.body.appendChild(stage);
