@@ -282,7 +282,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 16:50"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 17:00"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1263,22 +1263,29 @@ function vPruef(){
     const ps=pruefList(c,k,t);
     const colAvg=p=>eltMean(c.students.map(s=>(p.noten||{})[s.id]||"")), sym=isSym(k,t);
     const rowSum=sid=>sym?symTally(ps.map(p=>(p.noten||{})[sid]||"")):(m=>m?fmtN(m.a):"–")(eltMean(ps.map(p=>(p.noten||{})[sid]||"")));
+    const fq=hasFQ(k,t);
     const colSum=p=>sym?symTally(c.students.map(s=>(p.noten||{})[s.id]||"")):(m=>m?fmtN(m.a):"–")(colAvg(p));
     return `<div class="card"><h2>${l}</h2>
       <div class="row"><button class="btn" data-pf-add="${t}">+ ${sym?"Matheplan":l}</button></div>
       ${sym?'<p class="sub" style="margin:0 0 6px">Oben je Spalte Datum und welcher Matheplan bzw. was überprüft wurde. Pro Schüler <b>+</b>, <b>~</b> oder <b>−</b> antippen (nochmal antippen = entfernen) und darunter eine Anmerkung schreiben. Erscheint im Elternsprechtag und im Ausdruck, zählt aber nicht in den Notenschnitt.</p>':""}
-      ${hasFQ(k,t)?'<p class="sub" style="margin:0 0 6px">Unter jeder Note: links die <b>Anzahl der Fragen</b>, rechts die <b>Fehler</b>. Beides erscheint im Elternsprechtag und im Ausdruck.</p>':""}
+      ${fq?'<p class="sub" style="margin:0 0 6px">Je Schüler in einer Zeile: <b>Note</b>, <b>Fragen</b> und <b>Fehler</b>. Die Anzahl der Fragen trägst du oben einmal ein und übernimmst sie mit „Für alle“ (Ausnahmen danach einfach in der Zeile ändern). Alles erscheint im Elternsprechtag und im Ausdruck.</p>':""}
       ${ps.length?`<div class="scroll"><table class="tt" style="min-width:0;table-layout:auto">
-        <tr><th style="text-align:left;min-width:150px">Schüler</th>${ps.map(p=>`<th style="min-width:${sym?170:th?150:120}px;vertical-align:top">
+        <tr><th style="text-align:left;min-width:150px">Schüler</th>${ps.map(p=>`<th colspan="${fq?3:1}" style="min-width:${sym?170:fq?190:th?150:120}px;vertical-align:top">
           <input type="date" data-pf-d="${p.id}" value="${esc(p.datum||"")}" aria-label="Datum" style="padding:4px 2px;font-size:.8rem">
           ${th?`<input data-pf-t="${p.id}" value="${esc(p.thema||"")}" placeholder="${sym?"Matheplan / was überprüft?":"Was geprüft?"}" aria-label="Was geprüft?" style="padding:4px;font-size:.8rem;margin-top:2px">`:""}
           <button class="x" data-pf-del="${p.id}" title="Diese ${esc(l)} löschen" style="margin-top:2px">✕</button></th>`).join("")}<th>${sym?"Summe":"Ø"}</th></tr>
+        ${fq?`<tr><th></th>${ps.map(()=>'<th style="font-size:.8rem">Note</th><th style="font-size:.8rem">Fragen</th><th style="font-size:.8rem">Fehler</th>').join("")}<th></th></tr>
+        <tr><td class="sub">Fragen für alle</td>${ps.map(p=>`<td></td><td colspan="2"><div style="display:flex;gap:4px;align-items:center"><input data-pf-qdef="${p.id}" inputmode="numeric" value="${esc(p.qdef||"")}" placeholder="z. B. 10" aria-label="Fragen für alle" style="width:56px;text-align:center;font-weight:700"><button class="btn ghost" data-pf-qall="${p.id}" style="padding:4px 8px;font-size:.8rem;white-space:nowrap">Für alle</button></div></td>`).join("")}<td></td></tr>`:""}
         ${c.students.map(s=>`<tr><td><b>${esc(s.name)}</b></td>${ps.map(p=>{ const v=(p.noten||{})[s.id]||"", inf=(p.info||{})[s.id];
           if(sym) return `<td style="text-align:center;vertical-align:top"><div style="display:inline-flex;gap:3px">${ELT_MA.map(([mv,ms])=>`<button type="button" data-pf-sym="${p.id}" data-sid="${s.id}" data-v="${mv}" aria-label="${esc(s.name)} ${ms}" style="${eltMaStyle(mv,v===mv)};width:34px;height:30px">${ms}</button>`).join("")}</div>
             <input data-pf-a="${p.id}" data-sid="${s.id}" value="${esc(inf||"")}" placeholder="Anmerkung" aria-label="Anmerkung ${esc(s.name)}" style="width:100%;min-width:140px;font-size:.75rem;padding:3px 4px;margin-top:3px"></td>`;
+          if(fq){ const qf=(p.qf||{})[s.id]||{};
+            return `<td style="text-align:center"><input data-pf-v="${p.id}" data-sid="${s.id}" inputmode="decimal" value="${esc(v)}" aria-label="Note ${esc(s.name)}" style="width:56px;text-align:center;font-weight:700;${v&&eltNum(v)==null?"border-color:#d62828":""}"></td>
+            <td style="text-align:center"><input data-pf-q="${p.id}" data-sid="${s.id}" inputmode="numeric" aria-label="Fragen ${esc(s.name)}" value="${esc(qf.q||"")}" style="width:56px;text-align:center"></td>
+            <td style="text-align:center"><input data-pf-fe="${p.id}" data-sid="${s.id}" inputmode="numeric" aria-label="Fehler ${esc(s.name)}" value="${esc(qf.f||"")}" style="width:56px;text-align:center"></td>`; }
           return `<td style="text-align:center"><input data-pf-v="${p.id}" data-sid="${s.id}" inputmode="decimal" value="${esc(v)}" aria-label="Note ${esc(s.name)}" style="width:56px;text-align:center;font-weight:700;${v&&eltNum(v)==null?"border-color:#d62828":""}">${hasFQ(p.fach,p.art)?`<div style="display:flex;gap:2px;margin-top:2px"><input data-pf-q="${p.id}" data-sid="${s.id}" inputmode="numeric" placeholder="Fragen" aria-label="Fragen ${esc(s.name)}" value="${esc(((p.qf||{})[s.id]||{}).q||"")}" style="width:52px;font-size:.75rem;padding:3px 2px;text-align:center"><input data-pf-fe="${p.id}" data-sid="${s.id}" inputmode="numeric" placeholder="Fehler" aria-label="Fehler ${esc(s.name)}" value="${esc(((p.qf||{})[s.id]||{}).f||"")}" style="width:52px;font-size:.75rem;padding:3px 2px;text-align:center"></div>`:(inf?`<div class="sub" style="font-size:.7rem">${esc(inf)}</div>`:"")}</td>`; }).join("")}
           <td style="text-align:center;white-space:nowrap" data-pf-sa="${t}_${s.id}"><b>${rowSum(s.id)}</b></td></tr>`).join("")}
-        <tr><td class="sub">${sym?"Klasse":"Klassen-Ø"}</td>${ps.map(p=>`<td style="text-align:center;white-space:nowrap" class="sub" data-pf-ca="${p.id}">${colSum(p)}</td>`).join("")}<td></td></tr>
+        <tr><td class="sub">${sym?"Klasse":"Klassen-Ø"}</td>${ps.map(p=>`<td colspan="${fq?3:1}" style="text-align:center;white-space:nowrap" class="sub" data-pf-ca="${p.id}">${colSum(p)}</td>`).join("")}<td></td></tr>
       </table></div>`:`<p class="empty">Noch keine ${esc(l)} eingetragen.</p>`}</div>`; }).join("");
 }
 function vGradesMain(){
@@ -2556,6 +2563,14 @@ function bind(m){
   const pfFQ=i=>{ const id=i.dataset.pfQ||i.dataset.pfFe, p=pfP(id); if(!p) return; const sid=i.dataset.sid;
     const q=m.querySelector(`[data-pf-q="${id}"][data-sid="${sid}"]`).value, f=m.querySelector(`[data-pf-fe="${id}"][data-sid="${sid}"]`).value; setFQ(p,sid,q,f); save(); };
   m.querySelectorAll("[data-pf-q],[data-pf-fe]").forEach(i=>i.oninput=()=>pfFQ(i));
+  /* Leseüberprüfung: Anzahl der Fragen einmal eintragen und für alle Schüler übernehmen */
+  m.querySelectorAll("[data-pf-qdef]").forEach(i=>i.oninput=()=>{ const p=pfP(i.dataset.pfQdef); if(p){ p.qdef=i.value.trim(); save(); } });
+  m.querySelectorAll("[data-pf-qall]").forEach(b=>b.onclick=()=>{ const c=pfC(), p=pfP(b.dataset.pfQall); if(!c||!p) return;
+    const q=(m.querySelector(`[data-pf-qdef="${p.id}"]`).value||"").trim(); p.qdef=q;
+    if(!q){ alert("Bitte zuerst die Anzahl der Fragen eintragen."); return; }
+    const ex=c.students.filter(s=>{ const o=((p.qf||{})[s.id]||{}).q; return o&&String(o).trim()!==q; }).length;
+    if(ex&&!confirm(`${ex} ${ex===1?"Schüler hat":"Schüler haben"} schon eine andere Anzahl. Trotzdem für alle ${q} Fragen übernehmen?`)) return;
+    c.students.forEach(s=>setFQ(p,s.id,q,((p.qf||{})[s.id]||{}).f||"")); save(); render(); });
   /* Mathepläne: +, ~, − antippen (nochmal = entfernen), Anmerkung je Schüler */
   m.querySelectorAll("[data-pf-sym]").forEach(b=>b.onclick=()=>{ const c=pfC(), p=pfP(b.dataset.pfSym), sid=b.dataset.sid; if(!p) return;
     const nv=(p.noten||{})[sid]===b.dataset.v?"":b.dataset.v; (p.noten??={})[sid]=nv; save();
