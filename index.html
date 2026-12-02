@@ -282,7 +282,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 17:00"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 17:20"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1262,22 +1262,24 @@ function vPruef(){
   return head+eltArten(k).map(([t,l,th])=>{
     const ps=pruefList(c,k,t);
     const colAvg=p=>eltMean(c.students.map(s=>(p.noten||{})[s.id]||"")), sym=isSym(k,t);
-    const rowSum=sid=>sym?symTally(ps.map(p=>(p.noten||{})[sid]||"")):(m=>m?fmtN(m.a):"–")(eltMean(ps.map(p=>(p.noten||{})[sid]||"")));
+    const rowSum=sid=>sumTxt(ps.map(p=>(p.noten||{})[sid]||""),"tab");
     const fq=hasFQ(k,t);
-    const colSum=p=>sym?symTally(c.students.map(s=>(p.noten||{})[s.id]||"")):(m=>m?fmtN(m.a):"–")(colAvg(p));
+    const colSum=p=>sumTxt(c.students.map(s=>(p.noten||{})[s.id]||""),"tab"), tog=canToggle(k,t);
     return `<div class="card"><h2>${l}</h2>
       <div class="row"><button class="btn" data-pf-add="${t}">+ ${sym?"Matheplan":l}</button></div>
       ${sym?'<p class="sub" style="margin:0 0 6px">Oben je Spalte Datum und welcher Matheplan bzw. was überprüft wurde. Pro Schüler <b>+</b>, <b>~</b> oder <b>−</b> antippen (nochmal antippen = entfernen) und darunter eine Anmerkung schreiben. Erscheint im Elternsprechtag und im Ausdruck, zählt aber nicht in den Notenschnitt.</p>':""}
+      ${tog?'<p class="sub" style="margin:0 0 6px">Bei jeder Lernzielkontrolle oben wählen, ob mit <b>Note</b> oder mit <b>+ ~ −</b> bewertet wird. Bei +/~/− gibt es zusätzlich eine Anmerkung je Schüler; der Notenschnitt zählt nur die Noten.</p>':""}
       ${fq?'<p class="sub" style="margin:0 0 6px">Je Schüler in einer Zeile: <b>Note</b>, <b>Fragen</b> und <b>Fehler</b>. Die Anzahl der Fragen trägst du oben einmal ein und übernimmst sie mit „Für alle“ (Ausnahmen danach einfach in der Zeile ändern). Alles erscheint im Elternsprechtag und im Ausdruck.</p>':""}
       ${ps.length?`<div class="scroll"><table class="tt" style="min-width:0;table-layout:auto">
-        <tr><th style="text-align:left;min-width:150px">Schüler</th>${ps.map(p=>`<th colspan="${fq?3:1}" style="min-width:${sym?170:fq?190:th?150:120}px;vertical-align:top">
+        <tr><th style="text-align:left;min-width:150px">Schüler</th>${ps.map(p=>`<th colspan="${fq?3:1}" style="min-width:${symOf(p)?170:fq?190:th?150:120}px;vertical-align:top">
           <input type="date" data-pf-d="${p.id}" value="${esc(p.datum||"")}" aria-label="Datum" style="padding:4px 2px;font-size:.8rem">
-          ${th?`<input data-pf-t="${p.id}" value="${esc(p.thema||"")}" placeholder="${sym?"Matheplan / was überprüft?":"Was geprüft?"}" aria-label="Was geprüft?" style="padding:4px;font-size:.8rem;margin-top:2px">`:""}
-          <button class="x" data-pf-del="${p.id}" title="Diese ${esc(l)} löschen" style="margin-top:2px">✕</button></th>`).join("")}<th>${sym?"Summe":"Ø"}</th></tr>
+          ${th?`<input data-pf-t="${p.id}" value="${esc(p.thema||"")}" placeholder="${isSym(k,t)?"Matheplan / was überprüft?":"Was geprüft?"}" aria-label="Was geprüft?" style="padding:4px;font-size:.8rem;margin-top:2px">`:""}
+          ${tog?`<select data-pf-modus="${p.id}" aria-label="Bewertung" style="padding:3px;font-size:.8rem;margin-top:2px"><option value="">Bewertung: Note</option><option value="sym" ${p.modus==="sym"?"selected":""}>Bewertung: + ~ −</option></select>`:""}
+          <button class="x" data-pf-del="${p.id}" title="Diese ${esc(l)} löschen" style="margin-top:2px">✕</button></th>`).join("")}<th>${sym?"Summe":tog?"Ø / Summe":"Ø"}</th></tr>
         ${fq?`<tr><th></th>${ps.map(()=>'<th style="font-size:.8rem">Note</th><th style="font-size:.8rem">Fragen</th><th style="font-size:.8rem">Fehler</th>').join("")}<th></th></tr>
         <tr><td class="sub">Fragen für alle</td>${ps.map(p=>`<td></td><td colspan="2"><div style="display:flex;gap:4px;align-items:center"><input data-pf-qdef="${p.id}" inputmode="numeric" value="${esc(p.qdef||"")}" placeholder="z. B. 10" aria-label="Fragen für alle" style="width:56px;text-align:center;font-weight:700"><button class="btn ghost" data-pf-qall="${p.id}" style="padding:4px 8px;font-size:.8rem;white-space:nowrap">Für alle</button></div></td>`).join("")}<td></td></tr>`:""}
         ${c.students.map(s=>`<tr><td><b>${esc(s.name)}</b></td>${ps.map(p=>{ const v=(p.noten||{})[s.id]||"", inf=(p.info||{})[s.id];
-          if(sym) return `<td style="text-align:center;vertical-align:top"><div style="display:inline-flex;gap:3px">${ELT_MA.map(([mv,ms])=>`<button type="button" data-pf-sym="${p.id}" data-sid="${s.id}" data-v="${mv}" aria-label="${esc(s.name)} ${ms}" style="${eltMaStyle(mv,v===mv)};width:34px;height:30px">${ms}</button>`).join("")}</div>
+          if(symOf(p)) return `<td style="text-align:center;vertical-align:top"><div style="display:inline-flex;gap:3px">${ELT_MA.map(([mv,ms])=>`<button type="button" data-pf-sym="${p.id}" data-sid="${s.id}" data-v="${mv}" aria-label="${esc(s.name)} ${ms}" style="${eltMaStyle(mv,v===mv)};width:34px;height:30px">${ms}</button>`).join("")}</div>
             <input data-pf-a="${p.id}" data-sid="${s.id}" value="${esc(inf||"")}" placeholder="Anmerkung" aria-label="Anmerkung ${esc(s.name)}" style="width:100%;min-width:140px;font-size:.75rem;padding:3px 4px;margin-top:3px"></td>`;
           if(fq){ const qf=(p.qf||{})[s.id]||{};
             return `<td style="text-align:center"><input data-pf-v="${p.id}" data-sid="${s.id}" inputmode="decimal" value="${esc(v)}" aria-label="Note ${esc(s.name)}" style="width:56px;text-align:center;font-weight:700;${v&&eltNum(v)==null?"border-color:#d62828":""}"></td>
@@ -2126,10 +2128,15 @@ const classOf=s=>state.classes.find(c=>c.students.includes(s));
 const hasFQ=(k,t)=>k==="deutsch"&&t==="lese";
 /* Mathepläne: Bewertung mit +, ~ oder − (statt Note 1–5) und je Schüler eine Anmerkung (p.info[schülerId]); zählt nicht in den Notenschnitt */
 const isSym=(k,t)=>k==="mathe"&&t==="plan";
+const canToggle=(k,t)=>k==="mathe"&&t==="lzk";   /* hier lässt sich je Überprüfung zwischen Note und +/~/− wählen (p.modus="sym") */
+const symOf=p=>!!p&&(p.modus==="sym"||isSym(p.fach,p.art));
 const symShow=v=>v==="-"?"−":v;
 const symTally=a=>{ const n={"+":0,"~":0,"-":0}; a.forEach(v=>{ v=String(v||"").trim(); if(v in n) n[v]++; });
-  const t=ELT_MA.filter(([v])=>n[v]).map(([v,sym])=>`${n[v]}× ${sym}`).join(" · "); return t||"–"; };
-const artSumText=(s,k,t)=>isSym(k,t)?symTally(eltEntriesS(s,k,t).map(e=>e.v)):eltAvgText(eltNotenAvg(s,k,t));
+  const t=ELT_MA.filter(([v])=>n[v]).map(([v,sym])=>`${n[v]}× ${sym}`).join(" · "); return t; };
+/* Zusammenfassung aus Noten (Durchschnitt) und/oder +/~/− (Anzahl) – st: "elt" (Elternsprechtag), "print", "tab" (Tabelle) */
+const sumTxt=(vals,st,pure)=>{ const m=eltMean(vals), t=symTally(vals), mt=m?(st==="elt"?eltAvgText(m):st==="print"?"Ø "+fmtN(m.a):fmtN(m.a)):"";
+  return [mt,t].filter(Boolean).join(" · ")||(pure||st==="tab"?"–":"Ø –"); };
+const artSumText=(s,k,t)=>sumTxt(eltEntriesS(s,k,t).map(e=>e.v),"elt",isSym(k,t));
 const fqInfo=(q,f)=>[String(q||"").trim()?`${String(q).trim()} ${String(q).trim()==="1"?"Frage":"Fragen"}`:"",String(f||"").trim()?`${String(f).trim()} ${String(f).trim()==="1"?"Fehler":"Fehler"}`:""].filter(Boolean).join(", ");
 function setFQ(p,sid,q,f){ (p.qf??={}); (p.info??={}); q=String(q||"").trim(); f=String(f||"").trim();
   if(q||f){ p.qf[sid]={q,f}; p.info[sid]=fqInfo(q,f); } else { delete p.qf[sid]; delete p.info[sid]; } }
@@ -2139,7 +2146,7 @@ const eltEntriesS=(s,k,t)=>pruefList(classOf(s),k,t).map(p=>({pid:p.id,v:String(
 /* Für den Ausdruck: pro Fach die angehakten Arten mit den ausgefüllten Einträgen (Note und/oder Datum) */
 function eltNotenPrint(s){
   return ELT_NOTEN_FAECHER.map(k=>{ const fach=ELT_FAECHER.find(f=>f[0]===k);
-    const arten=eltArten(k).map(([t,l])=>{ const e=eltEntriesS(s,k,t); return e.length?{l,e,m:eltNotenAvg(s,k,t),sum:isSym(k,t)?symTally(e.map(x=>x.v)):null,sym:isSym(k,t)}:null; }).filter(Boolean);
+    const arten=eltArten(k).map(([t,l])=>{ const e=eltEntriesS(s,k,t); return e.length?{l,e,m:eltNotenAvg(s,k,t),sum:sumTxt(e.map(x=>x.v),"print",isSym(k,t))}:null; }).filter(Boolean);
     return arten.length?{k,l:fach[1],arten,tot:eltNotenTotal(s,k)}:null; }).filter(Boolean);
 }
 const eltAvgText=m=>m?`Ø ${fmtN(m.a)} (${m.n} ${m.n>1?"Noten":"Note"})`:"Ø –";
@@ -2154,15 +2161,18 @@ function eltNotenView(s,k){
     return `<div style="padding:5px 0;border-bottom:1px dashed var(--line)">
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
         <b style="flex:0 0 200px">${l}</b>
-        <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1 1 300px;align-items:center">${e.length?e.map(x=>`<button type="button" data-eltedit="${x.pid}" data-key="${key}" title="Antippen zum Ändern" style="border:1px solid var(--line);border-radius:10px;padding:3px 8px;background:var(--card);color:inherit;font:inherit;cursor:pointer"><span class="sub">${eltDate(x.d)||"ohne Datum"}</span> <b${isSym(k,t)?` style="color:${(ELT_MA.find(m=>m[0]===x.v)||[])[2]||"inherit"}"`:""}>${esc(symShow(x.v))}</b>${x.t?` <span class="sub">${esc(x.t)}</span>`:""}</button>`).join(""):`<span class="sub">noch nichts eingetragen</span>`}</span>
+        <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1 1 300px;align-items:center">${e.length?e.map(x=>`<button type="button" data-eltedit="${x.pid}" data-key="${key}" title="Antippen zum Ändern" style="border:1px solid var(--line);border-radius:10px;padding:3px 8px;background:var(--card);color:inherit;font:inherit;cursor:pointer"><span class="sub">${eltDate(x.d)||"ohne Datum"}</span> <b style="color:${(ELT_MA.find(m=>m[0]===x.v)||[])[2]||"inherit"}">${esc(symShow(x.v))}</b>${x.t?` <span class="sub">${esc(x.t)}</span>`:""}</button>`).join(""):`<span class="sub">noch nichts eingetragen</span>`}</span>
         <b style="white-space:nowrap;min-width:110px;text-align:right">${artSumText(s,k,t)}</b>
         <button class="btn ghost" data-eltadd="${key}" title="${esc(l)} eintragen" style="padding:2px 10px;font-size:1rem;line-height:1.4">＋</button></div>
       <div data-eltf="${key}" data-pid="" style="display:none;flex-wrap:wrap;gap:6px;align-items:end;margin:6px 0 2px;padding:8px;border:2px solid var(--accent);border-radius:12px">
-        ${isSym(k,t)?`<label style="flex:0 0 90px">Bewertung<select data-eltf-v style="text-align:center;font-weight:700"><option value=""></option>${ELT_MA.map(([v,sym])=>`<option value="${v}">${sym}</option>`).join("")}</select></label>`
+        ${canToggle(k,t)?`<label style="flex:0 0 120px">Bewertung<select data-eltf-m><option value="">Note</option><option value="sym">+ ~ −</option></select></label>
+          <label data-eltf-nw style="flex:0 0 80px">Note<input data-eltf-v inputmode="decimal" style="text-align:center;font-weight:700"></label>
+          <label data-eltf-sw style="flex:0 0 90px;display:none">+ ~ −<select data-eltf-vs style="text-align:center;font-weight:700"><option value=""></option>${ELT_MA.map(([v,sym])=>`<option value="${v}">${sym}</option>`).join("")}</select></label>`
+        :isSym(k,t)?`<label style="flex:0 0 90px">Bewertung<select data-eltf-v style="text-align:center;font-weight:700"><option value=""></option>${ELT_MA.map(([v,sym])=>`<option value="${v}">${sym}</option>`).join("")}</select></label>`
           :`<label style="flex:0 0 80px">Note<input data-eltf-v inputmode="decimal" style="text-align:center;font-weight:700"></label>`}
         <label style="flex:0 0 150px">Datum<input type="date" data-eltf-d></label>
         ${th?`<label style="flex:1 1 180px">${isSym(k,t)?"Matheplan / was überprüft?":"Was geprüft?"}<input data-eltf-t></label>`:""}
-        ${isSym(k,t)?`<label style="flex:1 1 180px">Anmerkung<input data-eltf-a></label>`:""}
+        ${isSym(k,t)||canToggle(k,t)?`<label data-eltf-aw style="flex:1 1 180px;${canToggle(k,t)?"display:none":""}">Anmerkung<input data-eltf-a></label>`:""}
         ${hasFQ(k,t)?`<label style="flex:0 0 80px">Fragen<input data-eltf-q inputmode="numeric" style="text-align:center"></label><label style="flex:0 0 80px">Fehler<input data-eltf-fe inputmode="numeric" style="text-align:center"></label>`:""}
         <button class="btn" data-eltf-save style="flex:0 0 auto">Speichern</button>
         <button class="btn ghost" data-eltf-del style="flex:0 0 auto;display:none">Löschen</button>
@@ -2227,7 +2237,7 @@ function eltNotenHtml(s){
     ${fs.map(f=>`<tr><td colspan="${max+2}" style="border:0;border-bottom:2px solid #e3a8a2;background:#fde3e0;padding:6px 10px;font-weight:700;text-align:left">${ELT_ICON[f.k]} ${f.l}${f.tot?` <span style="float:right;color:#b82020">Gesamt Ø ${fmtN(f.tot.a)}</span>`:""}</td></tr>
       ${f.arten.map(a=>`<tr><td lang="de" style="${td};text-align:left;font-weight:700;width:22%;font-size:10pt;hyphens:auto;word-break:break-word">${a.l}</td>
         ${Array.from({length:max},(_,i)=>{ const e=a.e[i]; return `<td style="${td}">${e?`<div style="font-size:8.5pt;color:#666">${eltDate(e.d)||"&nbsp;"}</div><div style="font-size:13pt;font-weight:700">${esc(symShow(e.v))||"–"}</div>${e.t.trim()?`<div style="font-size:8pt;color:#444;line-height:1.15;word-break:break-word">${esc(e.t)}</div>`:""}`:""}</td>`; }).join("")}
-        <td style="${td};font-weight:700;color:#b82020;white-space:nowrap;width:12%">${a.sym?a.sum:a.m?"Ø "+fmtN(a.m.a):"Ø –"}</td></tr>`).join("")}`).join("")}
+        <td style="${td};font-weight:700;color:#b82020;white-space:nowrap;width:12%">${a.sum}</td></tr>`).join("")}`).join("")}
   </table></div>`;
 }
 function eltPrint(sid){
@@ -2328,7 +2338,7 @@ function eltRenderPages(c,list){
             ctx.font=`18px ${F}`; ctx.fillStyle="#666"; ctx.fillText(eltDate(e.d),cx,yy+20);
             ctx.font=`bold 30px ${F}`; ctx.fillStyle="#222"; ctx.fillText(symShow(e.v)||"–",cx,yy+50);
             if(e.t.trim()){ ctx.font=`16px ${F}`; ctx.fillStyle="#444"; wrap(e.t,cw-10).slice(0,2).forEach((t,j)=>ctx.fillText(t,cx,yy+78+j*19)); } });
-          ctx.textAlign="right"; ctx.font=`bold ${fs}px ${F}`; ctx.fillStyle="#b82020"; ctx.fillText(a.sym?a.sum:a.m?"Ø "+fmtN(a.m.a):"Ø –",M+CW-pad,yy+rh/2);
+          ctx.textAlign="right"; ctx.font=`bold ${fs}px ${F}`; ctx.fillStyle="#b82020"; ctx.fillText(a.sum,M+CW-pad,yy+rh/2);
           yy+=rh; ctx.setLineDash([8,6]); ctx.lineWidth=2; ctx.strokeStyle="#e3a8a2"; line(M,yy,M+CW,yy); });
       });
       ctx.restore(); ctx.setLineDash([]); rr(M,y0,CW,hh,24); ctx.lineWidth=3; ctx.strokeStyle="#e3a8a2"; ctx.stroke(); };
@@ -2558,8 +2568,13 @@ function bind(m){
   m.querySelectorAll("[data-pf-v]").forEach(i=>i.oninput=()=>{ const c=pfC(), p=pfP(i.dataset.pfV); if(!p) return;
     (p.noten??={})[i.dataset.sid]=i.value.trim(); save();
     i.style.borderColor=i.value.trim()&&eltNum(i.value)==null?"#d62828":"";
-    const sa=m.querySelector(`[data-pf-sa="${p.art}_${i.dataset.sid}"]`); if(sa){ const mm=eltMean(pruefList(c,p.fach,p.art).map(x=>(x.noten||{})[i.dataset.sid]||"")); sa.innerHTML=`<b>${mm?fmtN(mm.a):"–"}</b>`; }
-    const ca=m.querySelector(`[data-pf-ca="${p.id}"]`); if(ca){ const mm=eltMean(c.students.map(s=>(p.noten||{})[s.id]||"")); ca.textContent=mm?fmtN(mm.a):"–"; } });
+    const sa=m.querySelector(`[data-pf-sa="${p.art}_${i.dataset.sid}"]`); if(sa) sa.innerHTML=`<b>${sumTxt(pruefList(c,p.fach,p.art).map(x=>(x.noten||{})[i.dataset.sid]||""),"tab")}</b>`;
+    const ca=m.querySelector(`[data-pf-ca="${p.id}"]`); if(ca) ca.textContent=sumTxt(c.students.map(s=>(p.noten||{})[s.id]||""),"tab"); });
+  m.querySelectorAll("[data-pf-modus]").forEach(sel=>sel.onchange=()=>{ const p=pfP(sel.dataset.pfModus); if(!p) return;
+    const n=Object.values(p.noten||{}).filter(v=>String(v).trim()).length;
+    if(n&&!confirm(`Diese Überprüfung hat schon ${n} ${n===1?"Bewertung":"Bewertungen"}. Beim Wechsel der Bewertungsart werden sie gelöscht. Wechseln?`)){ sel.value=p.modus==="sym"?"sym":""; return; }
+    if(n){ p.noten={}; p.info={}; delete p.qf; }
+    if(sel.value==="sym") p.modus="sym"; else delete p.modus; save(); render(); });
   const pfFQ=i=>{ const id=i.dataset.pfQ||i.dataset.pfFe, p=pfP(id); if(!p) return; const sid=i.dataset.sid;
     const q=m.querySelector(`[data-pf-q="${id}"][data-sid="${sid}"]`).value, f=m.querySelector(`[data-pf-fe="${id}"][data-sid="${sid}"]`).value; setFQ(p,sid,q,f); save(); };
   m.querySelectorAll("[data-pf-q],[data-pf-fe]").forEach(i=>i.oninput=()=>pfFQ(i));
@@ -2575,8 +2590,8 @@ function bind(m){
   m.querySelectorAll("[data-pf-sym]").forEach(b=>b.onclick=()=>{ const c=pfC(), p=pfP(b.dataset.pfSym), sid=b.dataset.sid; if(!p) return;
     const nv=(p.noten||{})[sid]===b.dataset.v?"":b.dataset.v; (p.noten??={})[sid]=nv; save();
     m.querySelectorAll(`[data-pf-sym="${p.id}"][data-sid="${sid}"]`).forEach(x=>x.style.cssText=eltMaStyle(x.dataset.v,x.dataset.v===nv)+";width:34px;height:30px");
-    const sa=m.querySelector(`[data-pf-sa="${p.art}_${sid}"]`); if(sa) sa.innerHTML=`<b>${symTally(pruefList(c,p.fach,p.art).map(x=>(x.noten||{})[sid]||""))}</b>`;
-    const ca=m.querySelector(`[data-pf-ca="${p.id}"]`); if(ca) ca.textContent=symTally(c.students.map(s=>(p.noten||{})[s.id]||"")); });
+    const sa=m.querySelector(`[data-pf-sa="${p.art}_${sid}"]`); if(sa) sa.innerHTML=`<b>${sumTxt(pruefList(c,p.fach,p.art).map(x=>(x.noten||{})[sid]||""),"tab")}</b>`;
+    const ca=m.querySelector(`[data-pf-ca="${p.id}"]`); if(ca) ca.textContent=sumTxt(c.students.map(s=>(p.noten||{})[s.id]||""),"tab"); });
   m.querySelectorAll("[data-pf-a]").forEach(i=>i.oninput=()=>{ const p=pfP(i.dataset.pfA), sid=i.dataset.sid; if(!p) return;
     const v=i.value.trim(); (p.info??={}); if(v) p.info[sid]=v; else delete p.info[sid]; save(); });
   m.querySelectorAll("[data-pf-del]").forEach(b=>b.onclick=()=>{ const c=pfC(), p=pfP(b.dataset.pfDel); if(!p) return;
@@ -2588,32 +2603,39 @@ function bind(m){
   const eltOpenF=(key,p)=>{ const f=eltF(key); if(!f) return; const sid=key.split("_")[2];
     m.querySelectorAll("[data-eltf]").forEach(x=>{ if(x!==f) x.style.display="none"; });
     f.style.display="flex"; f.dataset.pid=p?p.id:"";
-    f.querySelector("[data-eltf-v]").value=p?((p.noten||{})[sid]||""):"";
+    const msel=f.querySelector("[data-eltf-m]"), [kk,tt0]=key.split("_");
+    if(msel){ const last=pruefList(eltC(),kk,tt0).slice(-1)[0], sy0=p?symOf(p):symOf(last);   /* neue Eintragung: wie die letzte Überprüfung */
+      msel.value=sy0?"sym":""; const vs=f.querySelector("[data-eltf-vs]"); vs.value=p&&sy0?((p.noten||{})[sid]||""):"";
+      const show=()=>{ const sy=msel.value==="sym"; f.querySelector("[data-eltf-nw]").style.display=sy?"none":""; f.querySelector("[data-eltf-sw]").style.display=sy?"":"none"; f.querySelector("[data-eltf-aw]").style.display=sy?"":"none"; };
+      msel.onchange=show; show(); }
+    f.querySelector("[data-eltf-v]").value=p&&!(msel&&symOf(p))?((p.noten||{})[sid]||""):"";
     f.querySelector("[data-eltf-d]").value=p?(p.datum||""):todayIso();
     const tt=f.querySelector("[data-eltf-t]"); if(tt) tt.value=p?(p.thema||""):"";
     const ai=f.querySelector("[data-eltf-a]"); if(ai) ai.value=p?((p.info||{})[sid]||""):"";
     const fq=((p&&p.qf)||{})[sid]||{}, qi=f.querySelector("[data-eltf-q]"), fi=f.querySelector("[data-eltf-fe]"); if(qi) qi.value=fq.q||""; if(fi) fi.value=fq.f||"";
     f.querySelector("[data-eltf-del]").style.display=p?"":"none";
-    f.querySelector("[data-eltf-v]").focus(); };
+    const fo=msel&&msel.value==="sym"?f.querySelector("[data-eltf-vs]"):f.querySelector("[data-eltf-v]"); fo.focus(); };
   m.querySelectorAll("[data-eltadd]").forEach(b=>b.onclick=()=>eltOpenF(b.dataset.eltadd,null));
   m.querySelectorAll("[data-eltedit]").forEach(b=>b.onclick=()=>eltOpenF(b.dataset.key,pruefOf(eltC()).find(p=>p.id===b.dataset.eltedit)));
   m.querySelectorAll("[data-eltf-cancel]").forEach(b=>b.onclick=()=>{ b.closest("[data-eltf]").style.display="none"; });
   m.querySelectorAll("[data-eltf-save]").forEach(b=>b.onclick=()=>{
     const f=b.closest("[data-eltf]"), [k,t,sid]=f.dataset.eltf.split("_"), c=eltC(); if(!c) return;
-    const v=f.querySelector("[data-eltf-v]").value.trim(), d=f.querySelector("[data-eltf-d]").value, tt=f.querySelector("[data-eltf-t]"), th=tt?tt.value.trim():"";
-    const sy=isSym(k,t), ai=f.querySelector("[data-eltf-a]"), av=ai?ai.value.trim():"";
+    const ms=f.querySelector("[data-eltf-m]"), sy=ms?ms.value==="sym":isSym(k,t), vsEl=f.querySelector("[data-eltf-vs]");
+    const v=(sy&&vsEl?vsEl:f.querySelector("[data-eltf-v]")).value.trim(), d=f.querySelector("[data-eltf-d]").value, tt=f.querySelector("[data-eltf-t]"), th=tt?tt.value.trim():"";
+    const ai=f.querySelector("[data-eltf-a]"), av=ai?ai.value.trim():"";
     if(sy&&!["+","~","-"].includes(v)){ alert("Bitte +, ~ oder − auswählen."); return; }
     if(!sy&&eltNum(v)==null){ alert("Bitte eine Note von 1 bis 6 eingeben."); return; }
+    const setM=x=>{ if(!canToggle(k,t)) return; if(sy) x.modus="sym"; else delete x.modus; };
     const setA=x=>{ if(!sy) return; (x.info??={}); if(av) x.info[sid]=av; else delete x.info[sid]; };
     const fq=hasFQ(k,t), qi=f.querySelector("[data-eltf-q]"), fi=f.querySelector("[data-eltf-fe]"), qv=qi?qi.value:"", fv=fi?fi.value:"";
     const ps=pruefOf(c), same=x=>x.datum===d&&String(x.thema||"").trim().toLowerCase()===th.toLowerCase();
     const old=f.dataset.pid?ps.find(x=>x.id===f.dataset.pid):null; let info="";
     if(old){ info=(old.info||{})[sid]||"";
       const others=Object.keys(old.noten||{}).filter(x=>x!==sid&&String(old.noten[x]).trim()).length;
-      if(!others||same(old)){ old.datum=others?old.datum:d; old.thema=others?old.thema:th; (old.noten??={})[sid]=v; if(fq) setFQ(old,sid,qv,fv); setA(old); save(); render(); return; }   /* eigene Spalte oder gleiche Überprüfung: direkt ändern */
+      if(!others||(same(old)&&symOf(old)===sy)){ old.datum=others?old.datum:d; old.thema=others?old.thema:th; if(!others) setM(old); (old.noten??={})[sid]=v; if(fq) setFQ(old,sid,qv,fv); setA(old); save(); render(); return; }   /* eigene Spalte oder gleiche Überprüfung: direkt ändern */
       delete old.noten[sid]; if(old.info) delete old.info[sid]; if(old.qf) delete old.qf[sid]; }                                                          /* sonst in die passende Spalte verschieben */
-    let p=ps.find(x=>x.fach===k&&x.art===t&&same(x));
-    if(!p){ p={id:uid(),fach:k,art:t,datum:d,thema:th,noten:{},info:{}}; ps.push(p); }
+    let p=ps.find(x=>x.fach===k&&x.art===t&&same(x)&&symOf(x)===sy);
+    if(!p){ p={id:uid(),fach:k,art:t,datum:d,thema:th,noten:{},info:{}}; setM(p); ps.push(p); }
     p.noten[sid]=v; if(fq) setFQ(p,sid,qv,fv); else if(info) (p.info??={})[sid]=info; setA(p);
     save(); render(); });
   m.querySelectorAll("[data-eltf-del]").forEach(b=>b.onclick=()=>{
