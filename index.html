@@ -28,6 +28,11 @@ header h1{margin:0;font-size:1.7rem;letter-spacing:.3px;text-shadow:0 1px 3px rg
 header .date{opacity:.92}
 .gear{position:absolute;top:14px;right:18px;z-index:2;width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.15);color:#fff;font-size:1.4rem;cursor:pointer;line-height:1;transition:transform .3s}
 .gear:hover{transform:rotate(60deg);background:rgba(0,0,0,.28)}
+.undo{position:absolute;top:14px;z-index:2;width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.15);color:#fff;font-size:1.4rem;cursor:pointer;line-height:1}
+.undo:hover:not(:disabled){background:rgba(0,0,0,.28)}
+.undo:disabled{opacity:.35;cursor:default}
+#undoToast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9997;background:#333;color:#fff;padding:9px 16px;border-radius:20px;font-size:.95rem;opacity:0;pointer-events:none;transition:opacity .25s}
+#undoToast.on{opacity:.95}
 .sz-it{filter:drop-shadow(1px 2px 2px rgba(0,0,0,.28))}
 .sz-it.sel{filter:drop-shadow(0 0 1.5px rgba(0,0,0,.7)) drop-shadow(1px 2px 2px rgba(0,0,0,.28))}
 .sz-it.sel .sz-main{stroke:#fff!important;stroke-width:1.8}
@@ -185,12 +190,15 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:20px}
     <svg class="logo" aria-hidden="true"><use href="#lb"/></svg>
     <div><h1>Mein Schulorganizer</h1><span class="date" id="today"></span></div>
   </div>
+  <button class="undo" id="redo" style="right:122px" title="Wiederholen (rückgängig gemachte Änderung zurückholen)" aria-label="Wiederholen" disabled>↷</button>
+  <button class="undo" id="undo" style="right:70px" title="Rückgängig (z. B. versehentlich Gelöschtes zurückholen)" aria-label="Rückgängig" disabled>↶</button>
   <button class="gear" id="gear" title="Einstellungen" aria-label="Einstellungen">⚙</button>
   <svg class="crawl" aria-hidden="true"><use href="#lb"/></svg>
 </header>
 <nav id="nav"></nav>
 <main id="main"></main>
 <div id="printview"></div>
+<div id="undoToast" role="status"></div>
 <footer>
   <span class="lb">🐞</span> Alles wird nur auf diesem Gerät im Browser gespeichert.
   <button class="x" id="export" title="Sicherung speichern">⬇ Sicherung</button> <span class="sub" id="lastbk"></span>
@@ -272,7 +280,7 @@ function sortNames(){
     c.students.sort(byName); });
 }
 function save(){
-  try{ sortNames(); szTrack(); if(state.ansagen&&state.ansagen.cur&&state.ansagen.saved) anStore();
+  try{ sortNames(); szTrack(); if(state.ansagen&&state.ansagen.cur&&state.ansagen.saved) anStore(); undoTrack();
     if(APP){ fetch("/api/data",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(state),keepalive:true}); }
     else{
       const j=JSON.stringify(state);
@@ -282,7 +290,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 17:35"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 17:50"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -304,7 +312,34 @@ function flushNow(){
 addEventListener("pagehide",flushNow);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") flushNow(); });
 if(APP) setInterval(()=>fetch("/api/ping").catch(()=>{}), 5000);
-state = load(); sortNames();
+/* Rückgängig / Wiederholen für alles: vor jeder Änderung wird der Stand gemerkt (nur in dieser Sitzung, die letzten Schritte).
+   Schnell aufeinanderfolgende Eingaben (Tippen) zählen als ein Schritt. Ansichtseinstellungen zählen nicht mit. */
+const UNDO_IGNORE=new Set(["gSec","pfFach","gView","fobiYear","fobiName","lastBackup","szSnap","ki"]);
+const U={undo:[],redo:[],last:null,t:0,busy:false};
+const undoSnap=()=>JSON.stringify(state,function(k,v){ return this===state&&UNDO_IGNORE.has(k)?undefined:v; });
+function undoBtns(){
+  const u=document.getElementById("undo"), r=document.getElementById("redo");
+  if(u) u.disabled=!U.undo.length; if(r) r.disabled=!U.redo.length;
+}
+function undoTrack(){
+  if(U.busy) return;
+  const cur=undoSnap(); if(U.last===null){ U.last=cur; return; } if(cur===U.last) return;
+  const now=Date.now(); if(now-U.t>1200||!U.undo.length){ U.undo.push(U.last);
+    while(U.undo.length>50||(U.undo.length>2&&U.undo.reduce((a,x)=>a+x.length,0)>3e7)) U.undo.shift(); }
+  U.t=now; U.last=cur; U.redo=[]; undoBtns();
+}
+function undoToast(t){ const e=document.getElementById("undoToast"); if(!e) return; e.textContent=t; e.classList.add("on"); clearTimeout(undoToast.h); undoToast.h=setTimeout(()=>e.classList.remove("on"),1600); }
+function undoStep(dir){
+  const from=dir<0?U.undo:U.redo, to=dir<0?U.redo:U.undo; if(!from.length) return;
+  try{ const a=document.activeElement; if(a&&a!==document.body&&a.blur) a.blur(); }catch(e){}
+  undoTrack();   /* offene Eingabe zuerst abschließen */
+  const snap=from.pop(); to.push(U.last??undoSnap());
+  const keep={}; UNDO_IGNORE.forEach(k=>{ if(k in state) keep[k]=state[k]; });
+  state=Object.assign(EMPTY(),JSON.parse(snap),keep); sortNames();
+  U.busy=true; try{ if(typeof szHist==="object") Object.keys(szHist).forEach(k=>delete szHist[k]); szSel=null; save(); }finally{ U.busy=false; }
+  U.last=undoSnap(); U.t=0; undoBtns(); render(); undoToast(dir<0?"↶ Rückgängig gemacht":"↷ Wiederholt");
+}
+state = load(); sortNames(); U.last=undoSnap();
 try{ _loadInfo=APP?"":(localStorage.getItem(KEY)?"beim Start Daten gefunden":"beim Start keine Daten gefunden"); }catch(e){ _loadInfo="Speicher nicht lesbar"; }
 addEventListener("DOMContentLoaded",()=>storeInfo(""));
 /* Prüft beim Start, ob auf dem Server eine neuere Version liegt (iPad/Safari hält alte Kopien lange fest) */
@@ -336,6 +371,12 @@ function renderNav(){
   document.getElementById("nav").innerHTML = TABS.map(([k])=>
     `<button class="${k===tab?"active":""}" data-tab="${k}">${esc(lab(k))}</button>`).join("");
 }
+document.getElementById("undo").onclick=()=>undoStep(-1);
+document.getElementById("redo").onclick=()=>undoStep(1);
+document.addEventListener("keydown",e=>{   /* Strg/Cmd+Z außerhalb von Eingabefeldern */
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||String(e.key).toLowerCase()!=="z") return;
+  const a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||(a&&a.isContentEditable)) return;
+  e.preventDefault(); undoStep(e.shiftKey?1:-1); });
 document.getElementById("gear").onclick=()=>{ tab=tab==="settings"?"home":"settings"; render(); };
 function vSettings(){
   return `<div class="card"><h2>Einstellungen</h2>
