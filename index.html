@@ -14,6 +14,7 @@
   :root{--bg:#172015; --card:#223020; --ink:#f0f4ec; --muted:#a3b09a; --line:#34472f; --soft:#3d2625;
     --accent:#e5484d; --accent2:#8fcf75; --leaf1:#2f5a26; --leaf2:#468a35;}
 }
+textarea[data-elt]{resize:none;overflow:hidden}   /* Elternsprechtag-Felder wachsen mit dem Text */
 .warn{border-color:#e08a00!important;background:#fff4de!important;color:#262626!important}   /* hell hervorgehobenes Feld: Schrift immer dunkel (auch im Dunkelmodus) */
 .warn::placeholder{color:#7a6a50!important}
 *{box-sizing:border-box}
@@ -292,7 +293,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 22:50"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 22:58"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -2254,7 +2255,7 @@ function vElt(){
   ${c.students.map(s=>`<div class="card"><details ${eltOpen.has(s.id)?"open":""} ontoggle="this.open?eltOpen.add('${s.id}'):eltOpen.delete('${s.id}')">
     <summary style="cursor:pointer;font-weight:700;font-size:1.05rem">${esc(s.name)} <span class="sub" data-elt-cnt="${s.id}">${eltSummary(s)}</span></summary>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">${ELT_EXTRA.map(([k,l,h])=>`<label style="flex:1 1 260px;font-weight:700">${l} <span class="sub" style="font-weight:400">${h}</span>
-        <textarea data-elt="${k}" data-id="${s.id}" style="min-height:64px;margin-top:2px;font-weight:400" placeholder="${k==="sonst"?"z. B. Termine, Vereinbarungen, Infos der Eltern …":"z. B. nachträglich ergänzen …"}">${esc((s.elt||{})[k]||"")}</textarea></label>`).join("")}</div>
+        <textarea data-elt="${k}" data-id="${s.id}" style="min-height:40px;margin-top:2px;resize:none;overflow:hidden;font-weight:400" placeholder="${k==="sonst"?"z. B. Termine, Vereinbarungen, Infos der Eltern …":"z. B. nachträglich ergänzen …"}">${esc((s.elt||{})[k]||"")}</textarea></label>`).join("")}</div>
     ${ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re), f=eltHas(s,k);
       return `<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:10px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -2262,9 +2263,9 @@ function vElt(){
           ${ELT_OHNE_NOTEN.has(k)?"":`<span style="display:inline-flex;gap:4px;align-items:center"><span class="sub" style="margin-right:4px">Mitarbeit</span>${ELT_MA.map(([v,sym])=>`<button type="button" data-eltm="${k}" data-id="${s.id}" data-v="${v}" aria-label="Mitarbeit ${sym}" style="${eltMaStyle(v,(s.elt||{})[k+"_m"]===v)}">${sym}</button>`).join("")}</span>`}</div>
         <div class="grid" style="gap:10px;margin-top:4px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
           <div><div class="sub" style="display:flex;align-items:center;min-height:22px;font-weight:700">Notizen</div>
-            <textarea data-elt="${k}" data-id="${s.id}" style="min-height:64px;margin-top:2px" placeholder="Notizen für das Gespräch …">${esc((s.elt||{})[k]||"")}</textarea></div>
+            <textarea data-elt="${k}" data-id="${s.id}" style="min-height:40px;margin-top:2px;resize:none;overflow:hidden" placeholder="Notizen für das Gespräch …">${esc((s.elt||{})[k]||"")}</textarea></div>
           <div><label class="sub" style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" data-eltc="${k}" data-id="${s.id}" style="width:22px;height:22px;flex:none" ${(s.elt||{})[k+"_c"]?"checked":""}> Förderbedarf</label>
-            <textarea data-elt="${k}_f" data-id="${s.id}" class="${f?"warn":""}" style="min-height:64px;margin-top:2px" placeholder="Maßnahmen, Details …">${esc((s.elt||{})[k+"_f"]||"")}</textarea></div>
+            <textarea data-elt="${k}_f" data-id="${s.id}" class="${f?"warn":""}" style="min-height:40px;margin-top:2px;resize:none;overflow:hidden" placeholder="Maßnahmen, Details …">${esc((s.elt||{})[k+"_f"]||"")}</textarea></div>
         </div>${ELT_NOTEN_FAECHER.includes(k)?eltNotenView(s,k):""}</div>`; }).join("")}
     <div class="row" style="margin-top:8px"><button class="btn ghost" data-elt-print="${s.id}">🖨 Dieses Blatt drucken</button></div>
   </details></div>`).join("")||'<div class="card"><p class="empty">In dieser Klasse gibt es noch keine Schüler (unter „Klassenliste“ anlegen).</p></div>'}`;
@@ -2600,8 +2601,13 @@ function vNotes(){
 }
 
 /* ---------- Events ---------- */
+/* Textfelder im Elternsprechtag wachsen automatisch mit dem Text (1 Zeile, 2 Zeilen, … je nach Inhalt) */
+function autoGrow(t){ if(!t||!t.offsetParent) return; t.style.height="auto"; t.style.height=(t.scrollHeight+2)+"px"; }
+addEventListener("resize",()=>document.querySelectorAll("textarea[data-elt]").forEach(autoGrow));
 function bind(m){
-  m.querySelectorAll("[data-elt]").forEach(i=>i.oninput=()=>{
+  m.querySelectorAll("textarea[data-elt]").forEach(autoGrow);
+  m.querySelectorAll("details").forEach(d=>d.addEventListener("toggle",()=>{ if(d.open) d.querySelectorAll("textarea[data-elt]").forEach(autoGrow); }));
+  m.querySelectorAll("[data-elt]").forEach(i=>i.oninput=()=>{ autoGrow(i);
     const c=state.classes.find(x=>x.id===openClass), st=c&&c.students.find(x=>x.id===i.dataset.id); if(!st) return;
     (st.elt??={})[i.dataset.elt]=i.value;
     if(i.dataset.elt.endsWith("_f")&&i.value.trim()){   /* beim Schreiben von Förderbedarf wird das Häkchen automatisch gesetzt */
