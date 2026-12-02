@@ -257,6 +257,15 @@ const byName=(a,b)=>{
   const A=nameParts(a),B=nameParts(b), ea=!(a.name||"").trim(), eb=!(b.name||"").trim();
   return (ea-eb)||A.nn.localeCompare(B.nn,"de")||A.vn.localeCompare(B.vn,"de");
 };
+/* Ansagen-Liste: Vor- und Nachname aus der Klassenliste nehmen (so zählt bei Doppelnamen der erste Buchstabe des Doppelnamens);
+   nur wenn der Name dort nicht vorkommt, wird er am letzten Leerzeichen getrennt */
+function anParts(r){
+  const n=String(r.name||"").trim().toLowerCase();
+  for(const c of state.classes||[]){ const st=n&&c.students.find(s=>String(s.name||"").trim().toLowerCase()===n); if(st) return nameParts(st); }
+  return nameParts({name:r.name});
+}
+const anByName=(a,b)=>{ const A=anParts(a),B=anParts(b), ea=!String(a.name||"").trim(), eb=!String(b.name||"").trim();
+  return (ea-eb)||A.nn.localeCompare(B.nn,"de")||A.vn.localeCompare(B.vn,"de"); };
 function sortNames(){
   (state.classes||[]).forEach(c=>{ if(!c.students) return;
     c.students.forEach(s=>{ if(s.vn===undefined&&s.nn===undefined) Object.assign(s,splitName(s.name)); });
@@ -273,7 +282,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 12:34"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 16:45"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1161,7 +1170,7 @@ function anPicker(){
     <button class="btn ghost" data-an-delete="1" style="flex:0 0 auto">Ansage löschen</button></div>`;
 }
 function anList(){
-  const a=state.ansagen??={}, L=a.list??=[];
+  const a=state.ansagen??={}, L=a.list??=[]; L.sort(anByName);
   const dl=state.classes.length?`<select data-al-class style="max-width:220px"><option value="">Namen aus Klasse übernehmen …</option>${state.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>`:"";
   return `<div class="card"><h2>Schülerliste</h2>
     ${anPicker()}
@@ -2601,14 +2610,14 @@ function bind(m){
     r[i.dataset.al]=i.value; save();
     const c=document.getElementById("alr-"+r.id); if(c) c.innerHTML=anRow(r);
   });
-  m.querySelectorAll('[data-al="name"]').forEach(i=>i.onchange=()=>{ (state.ansagen.list||[]).sort(byName); save(); render(); });
+  m.querySelectorAll('[data-al="name"]').forEach(i=>i.onchange=()=>{ (state.ansagen.list||[]).sort(anByName); save(); render(); });
   const alc=m.querySelector("[data-al-class]");
   if(alc) alc.onchange=()=>{
     const c=state.classes.find(x=>x.id===alc.value); if(!c) return;
     const L=state.ansagen.list??=[];
     if(!state.ansagen.lw&&parseFloat(state.ansagen.w)>0) state.ansagen.lw=state.ansagen.w;   /* „Wörter für alle“ aus „Wörter gesamt“ vorbelegen */
     c.students.forEach(st=>{ if(!L.some(r=>r.name.toLowerCase()===st.name.toLowerCase())) L.push({id:uid(),name:st.name,w:"",f:""}); });
-    L.sort(byName); save(); render();
+    L.sort(anByName); save(); render();
   };
   m.querySelectorAll("[data-fyear]").forEach(i=>i.onchange=()=>{ state.fobiYear=i.value; save(); render(); });
   m.querySelectorAll("[data-fname]").forEach(i=>i.oninput=()=>{ state.fobiName=i.value; save(); });
