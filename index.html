@@ -263,7 +263,7 @@ function sortNames(){
     c.students.sort(byName); });
 }
 function save(){
-  try{ sortNames(); szTrack();
+  try{ sortNames(); szTrack(); if(state.ansagen&&state.ansagen.cur&&state.ansagen.saved) anStore();
     if(APP){ fetch("/api/data",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(state),keepalive:true}); }
     else{
       const j=JSON.stringify(state);
@@ -273,7 +273,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="01.12.2026 20:16"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 09:31"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1124,11 +1124,48 @@ function anRow(r){
   const x=anCalc(parseFloat(anW(r)),parseFloat(r.f)||0);
   return x?`${pc(x.pf)} Fehler · ${pc(x.pr)} richtig · Note <b class="avg">${x.hit.g}</b>`:'<span class="sub">–</span>';
 }
+const AN_FIELDS=["list","lw","datum","thema","ziel"];
+function anInit(){
+  const a=state.ansagen??={}; a.saved??=[];
+  if(!a.cur){ a.cur=uid(); if(!a.datum&&(a.list||[]).length) a.datum=todayIso(); }
+  anStore(); return a;
+}
+function anStore(){   /* aktuelle Ansage in die Liste der gespeicherten übernehmen */
+  const a=state.ansagen; const snap={id:a.cur}; AN_FIELDS.forEach(f=>{ snap[f]=a[f]; });
+  snap.list=JSON.parse(JSON.stringify(a.list||[]));
+  const i=a.saved.findIndex(x=>x.id===a.cur); if(i<0) a.saved.push(snap); else a.saved[i]=snap;
+}
+function anLoad(id){
+  const a=state.ansagen; anStore(); const x=a.saved.find(y=>y.id===id); if(!x) return;
+  a.cur=x.id; AN_FIELDS.forEach(f=>{ a[f]=x[f]; }); a.list=JSON.parse(JSON.stringify(x.list||[]));
+}
+function anNew(){
+  const a=state.ansagen; anStore();
+  const names=(a.list||[]).map(r=>String(r.name||"").trim()).filter(Boolean);
+  a.cur=uid(); a.list=names.map(n=>({id:uid(),name:n,w:"",f:""})); a.lw=""; a.datum=todayIso(); a.thema="";
+  anStore();
+}
+function anDelete(){
+  const a=state.ansagen; const rest=a.saved.filter(x=>x.id!==a.cur);
+  a.saved=rest;
+  if(rest.length){ const last=[...rest].sort((x,y)=>String(y.datum||"").localeCompare(String(x.datum||"")))[0]; a.cur=null; anLoadDirect(last); }
+  else { a.cur=uid(); a.list=[]; a.lw=""; a.datum=todayIso(); a.thema=""; anStore(); }
+}
+function anLoadDirect(x){ const a=state.ansagen; a.cur=x.id; AN_FIELDS.forEach(f=>{ a[f]=x[f]; }); a.list=JSON.parse(JSON.stringify(x.list||[])); }
+const anLabel=x=>(x.datum?new Date(x.datum+"T00:00").toLocaleDateString("de-DE"):"ohne Datum")+" – "+(String(x.thema||"").trim()||"ohne Thema");
+function anPicker(){
+  const a=anInit(); const all=[...a.saved].sort((x,y)=>String(y.datum||"").localeCompare(String(x.datum||"")));
+  return `<div class="row" style="align-items:end;margin-bottom:10px">
+    <label style="flex:2 1 260px;font-weight:700">Ansage<select data-an-pick="1">${all.map(x=>`<option value="${x.id}" ${x.id===a.cur?"selected":""}>${esc(anLabel(x.id===a.cur?a:x))} (${(x.id===a.cur?a.list:x.list||[]).length} Schüler)</option>`).join("")}</select></label>
+    <button class="btn" data-an-new="1" style="flex:0 0 auto">+ Neue Ansage</button>
+    <button class="btn ghost" data-an-delete="1" style="flex:0 0 auto">Ansage löschen</button></div>`;
+}
 function anList(){
   const a=state.ansagen??={}, L=a.list??=[];
   const dl=state.classes.length?`<select data-al-class style="max-width:220px"><option value="">Namen aus Klasse übernehmen …</option>${state.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>`:"";
   return `<div class="card"><h2>Schülerliste</h2>
-    <p class="sub">Pro Schüler Wörter und Fehler eintragen – Fehleranteil und Note erscheinen sofort.</p>
+    ${anPicker()}
+    <p class="sub">Pro Schüler Wörter und Fehler eintragen – Fehleranteil und Note erscheinen sofort. Jede Ansage wird für sich gespeichert; über „+ Neue Ansage“ legst du die nächste an (gleiche Schüler, leere Wörter und Fehler).</p>
     <div class="row" style="align-items:end;margin-bottom:10px;padding:10px 12px;border:2px solid var(--accent);border-radius:14px">
       <label style="flex:0 1 200px;font-weight:700">Wörter für alle<input type="number" min="1" step="1" data-an="lw" value="${esc(a.lw||"")}" placeholder="z. B. 80" style="font-size:1.2rem;font-weight:700"></label>
       <button class="btn" data-al-wall="1" style="flex:0 0 auto">Für alle übernehmen</button>
@@ -2438,6 +2475,13 @@ function bind(m){
   }
   m.querySelectorAll("[data-an]").forEach(i=>i.oninput=i.onchange=()=>{ (state.ansagen??={})[i.dataset.an]=i.value; save(); anResult(); anLimits(); });
   m.querySelectorAll("[data-al-transfer]").forEach(b=>b.onclick=anTransfer);
+  const anp=m.querySelector("[data-an-pick]"); if(anp) anp.onchange=()=>{ anLoad(anp.value); save(); render(); };
+  m.querySelectorAll('[data-an="thema"],[data-an="datum"]').forEach(i=>i.addEventListener("input",()=>{   /* Auswahl-Beschriftung sofort aktualisieren */
+    const o=anp&&anp.options[anp.selectedIndex], a=state.ansagen; if(o) o.textContent=`${anLabel(a)} (${(a.list||[]).length} Schüler)`; }));
+  m.querySelectorAll("[data-an-new]").forEach(b=>b.onclick=()=>{ anNew(); save(); render(); });
+  m.querySelectorAll("[data-an-delete]").forEach(b=>b.onclick=()=>{
+    const a=state.ansagen; if(!confirm(`Ansage „${anLabel(a)}“ mit ${(a.list||[]).length} Schülern löschen? Bereits in den Elternsprechtag übernommene Noten bleiben dort erhalten.`)) return;
+    anDelete(); save(); render(); });
   const anRefreshRows=()=>{ const a=state.ansagen||{};
     (a.list||[]).forEach(r=>{ const c=document.getElementById("alr-"+r.id); if(c) c.innerHTML=anRow(r);
       const i=m.querySelector(`[data-al="w"][data-id="${r.id}"]`); if(i){ i.placeholder=a.lw||""; const ex=anOwn(r)&&String(r.w)!==String(a.lw||""); i.style.borderColor=ex?"#e08a00":""; i.style.background=ex?"#fff4de":""; } }); };
