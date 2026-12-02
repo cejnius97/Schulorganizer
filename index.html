@@ -293,7 +293,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 22:58"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 23:10"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -2322,7 +2322,7 @@ function eltPrint(sid){
   if(ELT_IOS){ eltPdfShare(c,list,(sid==="all"?"Elternsprechtag "+c.name:"Elternsprechtag "+list[0].name)); return; }
   const heute=new Date().toLocaleDateString("de-DE");
   const cell="border:0;border-bottom:1.5px dashed #e3a8a2;border-right:1.5px dashed #e3a8a2;padding:9px 10px;vertical-align:top";
-  document.getElementById("printview").innerHTML=`<div class="tp" style="font-size:12pt;font-family:${ELT_FONT};-webkit-print-color-adjust:exact;print-color-adjust:exact">`+list.map((s,i)=>`<div class="${i<list.length-1?"pb":""}">
+  document.getElementById("printview").innerHTML=`<div class="tp" style="font-size:12pt;font-family:${ELT_FONT};-webkit-print-color-adjust:exact;print-color-adjust:exact">`+list.map((s,i)=>`<div class="${i<list.length-1?"pb":""}"><div class="eltfit">
     ${eltHeader()}
     <div style="font-size:26pt;font-weight:700;color:#b82020;margin:10px 0 0;line-height:1.15">${esc(s.name)}</div>
     <div style="margin:0 0 10px;color:#555">Klasse ${esc(c.name)} · ${heute}</div>
@@ -2332,7 +2332,18 @@ function eltPrint(sid){
         const ma=eltMa(s,k);
         return `<tr><td style="${cell};font-weight:700">${ELT_ICON[k]||""} ${l}${a?`<br><span style="font-weight:400;color:#555">Ø ${fmtN(a.a)}</span>`:""}${ma?`<br><span style="font-weight:400">Mitarbeit: <b>${ma}</b></span>`:""}</td>
           <td style="${cell};height:66px;white-space:pre-wrap;border-right:0">${esc(eltText(s,k))||(eltHas(s,k)?"":"&nbsp;")}${eltFbHtml(s,k)}</td></tr>`; }).join("")}
-    </table></div>${eltNotenHtml(s)}${eltExtraHtml(s)}</div>`).join("")+`</div>`;
+    </table></div>${eltNotenHtml(s)}${eltExtraHtml(s)}</div></div>`).join("")+`</div>`;
+  /* höchstens 2 Seiten je Kind: Inhalt messen und bei Bedarf verkleinern */
+  const pv=document.getElementById("printview"), old=pv.style.cssText;
+  pv.style.cssText="display:block;position:absolute;left:-9999px;top:0;width:180mm;visibility:hidden";
+  const PH=267*3.7795-40;   /* Inhaltshöhe einer Seite in px */
+  const pageCount=el=>{ const base=el.getBoundingClientRect().top; let st=0,pg=1;   /* Seitenanfang st; unteilbare Blöcke rutschen ganz auf die nächste Seite */
+    [...el.children].forEach(ch=>{ const r=ch.getBoundingClientRect(), top=(r.top-base)*1.15, bot=(r.bottom-base)*1.15;   /* Druckformat (Ränder, Rahmen) ist etwa 12 % höher als die Bildschirmmessung */
+      if(bot-st>PH&&top>st){ pg++; st=top; }
+      while(bot-st>PH){ pg++; st+=PH; } });
+    return pg; };
+  pv.querySelectorAll(".eltfit").forEach(el=>{ let z=1; el.style.zoom=1; while(z>.45&&pageCount(el)>2){ z=Math.round((z-.03)*100)/100; el.style.zoom=z; } });
+  pv.style.cssText=old;
   document.body.classList.add("printing");
   addEventListener("afterprint",()=>document.body.classList.remove("printing"),{once:true});   /* Safari druckt erst nach dem Aufruf */
   window.print();
@@ -2342,11 +2353,14 @@ function eltPrint(sid){
    als PDF gespeichert und an das Teilen-Menü übergeben (dort „Drucken“ oder „In Dateien sichern“). */
 const ELT_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 function eltRenderPages(c,list){
-  const W=1240,H=1754,M=90,CW=W-2*M,F=ELT_FONT,heute=new Date().toLocaleDateString("de-DE");
-  const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
+  const RW=1240,RH=1754,F=ELT_FONT; let W=RW,H=RH,M=90,CW=W-2*M,dry=false,pages=0;
+  const setScale=sc=>{ W=RW/sc; H=RH/sc; M=90/sc; CW=W-2*M; };
+  const heute=new Date().toLocaleDateString("de-DE");
+  const cv=document.createElement("canvas"); cv.width=RW; cv.height=RH; const ctx=cv.getContext("2d");
   const out=[];
-  const start=()=>{ ctx.setTransform(1,0,0,1,0,0); ctx.setLineDash([]); ctx.globalAlpha=1; ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H); };
-  const finish=()=>{ const bin=atob(cv.toDataURL("image/jpeg",0.9).split(",")[1]), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); out.push({jpg:u,w:W,h:H}); };
+  let SC=1;
+  const start=()=>{ ctx.setTransform(SC,0,0,SC,0,0); ctx.setLineDash([]); ctx.globalAlpha=1; ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H); };
+  const finish=()=>{ pages++; if(dry) return; const bin=atob(cv.toDataURL("image/jpeg",0.9).split(",")[1]), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); out.push({jpg:u,w:RW,h:RH}); };
   const rr=(x,y,w,h,r)=>{ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); };
   const line=(x1,y1,x2,y2)=>{ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); };
   const wrap=(t,maxW)=>{ const o=[]; String(t||"").split("\n").forEach(par=>{ let ln=""; par.split(/\s+/).forEach(w=>{ const tt=ln?ln+" "+w:w; if(ln&&ctx.measureText(tt).width>maxW){ o.push(ln); ln=w; } else ln=tt; }); o.push(ln); }); while(o.length&&!o[o.length-1]) o.pop(); return o; };
@@ -2369,7 +2383,7 @@ function eltRenderPages(c,list){
     ctx.strokeText("Elternsprechtag",350,74); ctx.fillStyle="#b82020"; ctx.fillText("Elternsprechtag",350,74);
     ctx.restore(); return y0+118*k; };
   const fs=26, lh=36, pad=16, th=60, cols=[.25*CW,.45*CW,.30*CW], colX=[0,cols[0],cols[0]+cols[1]];
-  list.forEach(s=>{
+  const renderStudent=s=>{
     const cols=[.25*CW,.75*CW,0], colX=[0,cols[0],cols[0]+cols[1]];   /* Förderbedarf steht unter den Notizen, keine eigene Spalte */
     /* Zeilen vorbereiten (Text umbrechen) */
     const rows=ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re);
@@ -2474,7 +2488,11 @@ function eltRenderPages(c,list){
         if(rest.c2.length||rest.c3.length) queue.unshift(rest);
       } else { brk(); queue.unshift(r); }
     }
-    const yEnd=seg(cur,y0); const yN=notenBox(yEnd+24); extraBoxes(yN); finish(); });
+    const yEnd=seg(cur,y0); const yN=notenBox(yEnd+24); extraBoxes(yN); finish(); };
+  /* höchstens 2 Seiten je Kind: zuerst unsichtbar probieren, bei Bedarf Schrift und Abstände schrittweise verkleinern */
+  list.forEach(s=>{ let use=1; dry=true;
+    for(const sc of [1,.96,.92,.88,.84,.8,.76,.72,.68,.64,.6,.56,.52]){ SC=sc; setScale(sc); pages=0; renderStudent(s); use=sc; if(pages<=2) break; }
+    dry=false; SC=use; setScale(use); renderStudent(s); });
   return out;
 }
 function eltPdfBlob(pages){
