@@ -14,6 +14,8 @@
   :root{--bg:#172015; --card:#223020; --ink:#f0f4ec; --muted:#a3b09a; --line:#34472f; --soft:#3d2625;
     --accent:#e5484d; --accent2:#8fcf75; --leaf1:#2f5a26; --leaf2:#468a35;}
 }
+.warn{border-color:#e08a00!important;background:#fff4de!important;color:#262626!important}   /* hell hervorgehobenes Feld: Schrift immer dunkel (auch im Dunkelmodus) */
+.warn::placeholder{color:#7a6a50!important}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);
   background-color:var(--bg);
@@ -290,7 +292,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 17:50"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 18:00"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1225,7 +1227,7 @@ function anList(){
     ${L.length&&state.classes.length?anTransferBox(L):""}
     ${L.length?`<div class="scroll"><table class="tt" style="min-width:0;table-layout:auto"><tr><th style="text-align:left">Schüler</th><th>Wörter</th><th>Fehler</th><th style="text-align:left">Auswertung</th><th></th></tr>
     ${L.map(r=>`<tr><td><input data-al="name" data-id="${r.id}" value="${esc(r.name)}" placeholder="Name"></td>
-      <td><input type="number" min="1" data-al="w" data-id="${r.id}" value="${esc(r.w??"")}" placeholder="${esc(a.lw||"")}" style="max-width:80px;${anOwn(r)&&String(r.w)!==String(a.lw||"")?"border-color:#e08a00;background:#fff4de":""}"></td>
+      <td><input type="number" min="1" data-al="w" data-id="${r.id}" value="${esc(r.w??"")}" placeholder="${esc(a.lw||"")}" class="${anOwn(r)&&String(r.w)!==String(a.lw||"")?"warn":""}" style="max-width:80px"></td>
       <td><input type="number" min="0" step="0.5" data-al="f" data-id="${r.id}" value="${esc(r.f??"")}" style="max-width:80px"></td>
       <td id="alr-${r.id}">${anRow(r)}</td><td><button class="x" data-al-del="${r.id}">✕</button></td></tr>`).join("")}</table></div>`
     :'<p class="empty">Noch keine Schüler in der Liste.</p>'}</div>`;
@@ -2258,7 +2260,7 @@ function vElt(){
           <div><div class="sub" style="display:flex;align-items:center;min-height:22px;font-weight:700">Notizen</div>
             <textarea data-elt="${k}" data-id="${s.id}" style="min-height:64px;margin-top:2px" placeholder="Notizen für das Gespräch …">${esc((s.elt||{})[k]||"")}</textarea></div>
           <div><label class="sub" style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" data-eltc="${k}" data-id="${s.id}" style="width:22px;height:22px;flex:none" ${(s.elt||{})[k+"_c"]?"checked":""}> Förderbedarf</label>
-            <textarea data-elt="${k}_f" data-id="${s.id}" style="min-height:64px;margin-top:2px;${f?"border-color:#e08a00;background:#fff4de":""}" placeholder="Maßnahmen, Details …">${esc((s.elt||{})[k+"_f"]||"")}</textarea></div>
+            <textarea data-elt="${k}_f" data-id="${s.id}" class="${f?"warn":""}" style="min-height:64px;margin-top:2px" placeholder="Maßnahmen, Details …">${esc((s.elt||{})[k+"_f"]||"")}</textarea></div>
         </div>${ELT_NOTEN_FAECHER.includes(k)?eltNotenView(s,k):""}</div>`; }).join("")}
     <div class="row" style="margin-top:8px"><button class="btn ghost" data-elt-print="${s.id}">🖨 Dieses Blatt drucken</button></div>
   </details></div>`).join("")||'<div class="card"><p class="empty">In dieser Klasse gibt es noch keine Schüler (unter „Klassenliste“ anlegen).</p></div>'}`;
@@ -2551,7 +2553,7 @@ function bind(m){
       const k=i.dataset.elt.slice(0,-2); st.elt[k+"_c"]=true; const cb=m.querySelector(`[data-eltc="${k}"][data-id="${st.id}"]`); if(cb) cb.checked=true; }
     save();
     const cnt=m.querySelector(`[data-elt-cnt="${st.id}"]`); if(cnt) cnt.textContent=eltSummary(st);
-    if(i.dataset.elt.endsWith("_f")){ const has=eltHas(st,i.dataset.elt.slice(0,-2)); i.style.borderColor=has?"#e08a00":""; i.style.background=has?"#fff4de":""; } });
+    if(i.dataset.elt.endsWith("_f")){ const has=eltHas(st,i.dataset.elt.slice(0,-2)); i.classList.toggle("warn",!!has); } });
   const eltSt=id=>{ const c=state.classes.find(x=>x.id===openClass); return c&&c.students.find(x=>x.id===id); };
   m.querySelectorAll("[data-eltm]").forEach(b=>b.onclick=()=>{
     const st=eltSt(b.dataset.id); if(!st) return; const k=b.dataset.eltm, cur=(st.elt||{})[k+"_m"]||"";
@@ -2562,7 +2564,7 @@ function bind(m){
     (st.elt??={})[cb.dataset.eltc+"_c"]=cb.checked; save();
     const cnt=m.querySelector(`[data-elt-cnt="${st.id}"]`); if(cnt) cnt.textContent=eltSummary(st);
     const ta=m.querySelector(`[data-elt="${cb.dataset.eltc}_f"][data-id="${st.id}"]`), has=eltHas(st,cb.dataset.eltc);
-    if(ta){ ta.style.borderColor=has?"#e08a00":""; ta.style.background=has?"#fff4de":""; } });
+    if(ta) ta.classList.toggle("warn",!!has); });
   m.querySelectorAll("[data-elt-print]").forEach(b=>b.onclick=()=>eltPrint(b.dataset.eltPrint));
   const esel=m.querySelector("#eltsel"); if(esel){ esel.onchange=()=>{ eltSel=esel.value; };
     m.querySelectorAll("[data-elt-print-sel]").forEach(b=>b.onclick=()=>{ eltSel=esel.value; eltPrint(esel.value); }); }
@@ -2718,7 +2720,7 @@ function bind(m){
     anDelete(); save(); render(); });
   const anRefreshRows=()=>{ const a=state.ansagen||{};
     (a.list||[]).forEach(r=>{ const c=document.getElementById("alr-"+r.id); if(c) c.innerHTML=anRow(r);
-      const i=m.querySelector(`[data-al="w"][data-id="${r.id}"]`); if(i){ i.placeholder=a.lw||""; const ex=anOwn(r)&&String(r.w)!==String(a.lw||""); i.style.borderColor=ex?"#e08a00":""; i.style.background=ex?"#fff4de":""; } }); };
+      const i=m.querySelector(`[data-al="w"][data-id="${r.id}"]`); if(i){ i.placeholder=a.lw||""; const ex=anOwn(r)&&String(r.w)!==String(a.lw||""); i.classList.toggle("warn",!!ex); } }); };
   const lw=m.querySelector('[data-an="lw"]'); if(lw) lw.addEventListener("input",anRefreshRows);
   m.querySelectorAll("[data-al-wall]").forEach(b=>b.onclick=()=>{
     const a=state.ansagen??={}, L=a.list||[]; if(!(parseFloat(a.lw)>0)){ alert("Bitte zuerst oben die Wörteranzahl eintragen."); return; }
