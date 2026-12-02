@@ -292,7 +292,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 22:40"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 22:35"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -2287,10 +2287,11 @@ function eltHeader(){
     <text x="350" y="74" text-anchor="middle" font-size="44" font-weight="700" fill="#b82020" stroke="#fff" stroke-width="7" paint-order="stroke" font-family="${ELT_FONT}">Elternsprechtag</text></svg>`;
 }
 /* Noten quer: je Art eine Zeile, die Einträge nebeneinander (Datum klein, Note groß), rechts der Durchschnitt */
-const ELT_PERROW=5;   /* Einträge je Zeile im Ausdruck; mehr werden in einer zweiten Zeile darunter fortgesetzt, damit nichts übereinander liegt */
+const ELT_PERROW=5;
+const eltPerRow=fs=>fs.some(f=>f.arten.some(a=>a.e.some(e=>eltEntryLines(e).length>=4)))?3:ELT_PERROW;   /* viele Bausteine: weniger, dafür breitere Spalten */   /* Einträge je Zeile im Ausdruck; mehr werden in einer zweiten Zeile darunter fortgesetzt, damit nichts übereinander liegt */
 function eltNotenHtml(s){
   const fs=eltNotenPrint(s); if(!fs.length) return "";
-  const max=Math.max(...fs.flatMap(f=>f.arten.map(a=>a.e.length))), n=Math.min(max,ELT_PERROW);
+  const max=Math.max(...fs.flatMap(f=>f.arten.map(a=>a.e.length))), n=Math.min(max,eltPerRow(fs));
   const td="border:0;border-bottom:1.5px dashed #e3a8a2;padding:5px 6px;text-align:center;vertical-align:middle";
   const entry=e=>`<div style="font-size:8.5pt;color:#666">${eltDate(e.d)||"&nbsp;"}</div><div style="font-size:13pt;font-weight:700">${esc(symShow(e.v))||"–"}</div>${eltEntryLines(e).length?`<div style="font-size:8pt;color:#444;line-height:1.2;overflow-wrap:anywhere;hyphens:auto">${eltEntryLines(e).map(esc).join("<br>")}</div>`:""}`;
   /* je Fach ein eigener Kasten, der beim Seitenumbruch nicht zerteilt wird */
@@ -2393,12 +2394,12 @@ function eltRenderPages(c,list){
       ctx.restore(); ctx.setLineDash([]); rr(M,y0,CW,hh,24); ctx.lineWidth=3; ctx.strokeStyle="#e3a8a2"; ctx.stroke(); return y0+hh; };
     const notenBox=y0=>{   /* Schularbeiten, Lernzielkontrollen … quer: je Zeile höchstens ELT_PERROW Einträge, Summe als eigene Spalte */
       const fsN=eltNotenPrint(s); if(!fsN.length) return y0-24;
-      const maxE=Math.max(...fsN.flatMap(f=>f.arten.map(a=>a.e.length))), n=Math.min(maxE,ELT_PERROW), hdr=50, lw=.2*CW, SF=24, SL=30;
+      const maxE=Math.max(...fsN.flatMap(f=>f.arten.map(a=>a.e.length))), n=Math.min(maxE,eltPerRow(fsN)), hdr=50, lw=.2*CW, SF=24, SL=30;
       ctx.font=`bold ${SF}px ${F}`; const sumL=a=>a.sum.split(" · ");
       const aw=Math.max(.11*CW,Math.max(...fsN.flatMap(f=>f.arten.map(a=>Math.max(...sumL(a).map(t=>ctx.measureText(t).width)))))+2*pad), cw=(CW-lw-aw)/n;
       const wrapE=(t,maxW)=>{ ctx.font=`16px ${F}`; const o=[]; wrap(t,maxW).forEach(l=>{ if(ctx.measureText(l).width<=maxW) o.push(l); else { let c2=""; for(const ch of l){ if(ctx.measureText(c2+ch).width>maxW){ o.push(c2); c2=ch; } else c2+=ch; } if(c2) o.push(c2); } }); return o; };
       const blocks=fsN.map(f=>({f,arten:f.arten.map(a=>{
-        const rows=[]; for(let i=0;i<a.e.length;i+=n) rows.push(a.e.slice(i,i+n).map(e=>({e,tl:eltEntryLines(e).flatMap(t=>wrapE(t,cw-14)).slice(0,6)})));
+        const rows=[]; for(let i=0;i<a.e.length;i+=n) rows.push(a.e.slice(i,i+n).map(e=>({e,tl:eltEntryLines(e).flatMap(t=>wrapE(t,cw-14)).slice(0,16)})));   /* alle Bausteine/Ergebnisse, nichts wird abgeschnitten */
         const rh=rows.map(r=>{ const m=Math.max(...r.map(x=>x.tl.length)); return m?84+m*19:72; }), sl=sumL(a), need=sl.length*SL+20, tot0=rh.reduce((x,y)=>x+y,0);
         if(need>tot0) rh[rh.length-1]+=need-tot0;
         return {a,rows,rh,sl,tot:Math.max(tot0,need)}; })}));
