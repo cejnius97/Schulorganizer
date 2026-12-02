@@ -273,7 +273,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 09:45"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 11:55"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -2103,7 +2103,7 @@ function pruefOf(c){
 const classOf=s=>state.classes.find(c=>c.students.includes(s));
 const pruefList=(c,k,t)=>pruefOf(c).filter(p=>p.fach===k&&p.art===t).sort((a,b)=>String(a.datum||"").localeCompare(String(b.datum||""))||0);
 /* Einträge eines Schülers (nur Überprüfungen, in denen er eine Note hat) */
-const eltEntriesS=(s,k,t)=>pruefList(classOf(s),k,t).map(p=>({v:String((p.noten||{})[s.id]||"").trim(),d:p.datum||"",t:[p.thema,(p.info||{})[s.id]].map(x=>String(x||"").trim()).filter(Boolean).join(" – ")})).filter(e=>e.v);
+const eltEntriesS=(s,k,t)=>pruefList(classOf(s),k,t).map(p=>({pid:p.id,v:String((p.noten||{})[s.id]||"").trim(),d:p.datum||"",t:[p.thema,(p.info||{})[s.id]].map(x=>String(x||"").trim()).filter(Boolean).join(" – ")})).filter(e=>e.v);
 /* Für den Ausdruck: pro Fach die angehakten Arten mit den ausgefüllten Einträgen (Note und/oder Datum) */
 function eltNotenPrint(s){
   return ELT_NOTEN_FAECHER.map(k=>{ const fach=ELT_FAECHER.find(f=>f[0]===k);
@@ -2116,16 +2116,27 @@ const eltSummary=s=>`· ${eltCount(s)} von ${ELT_FAECHER.length} Fächern notier
 function eltAvg(s,re){ const gs=s.grades.filter(g=>re.test(fachOf(g).toLowerCase())), a=wavg(gs); return gs.length&&a!=null?{a,n:gs.length}:null; }
 /* Überprüfungen im Elternsprechtag: nur Anzeige, eingetragen wird unter „Noten → Überprüfungen“ */
 function eltNotenView(s,k){
-  const rows=eltArten(k).map(([t,l])=>{ const e=eltEntriesS(s,k,t); if(!e.length) return "";
-    return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 0;border-bottom:1px dashed var(--line)">
-      <b style="flex:0 0 200px">${l}</b>
-      <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1 1 300px">${e.map(x=>`<span style="border:1px solid var(--line);border-radius:10px;padding:3px 8px;background:var(--card)"><span class="sub">${eltDate(x.d)||"ohne Datum"}</span> <b>${esc(x.v)}</b>${x.t?` <span class="sub">${esc(x.t)}</span>`:""}</span>`).join("")}</span>
-      <b style="white-space:nowrap">${eltAvgText(eltNotenAvg(s,k,t))}</b></div>`; }).join("");
+  /* alle Arten des Fachs immer als eigene Zeile; ＋ öffnet eine kleine Eingabe (Note, Datum, Was geprüft?) für diesen Schüler,
+     ein Eintrag lässt sich antippen und ändern oder löschen. Gespeichert wird in denselben Überprüfungen wie unter „Noten“. */
+  const rows=eltArten(k).map(([t,l,th])=>{ const e=eltEntriesS(s,k,t), key=`${k}_${t}_${s.id}`;
+    return `<div style="padding:5px 0;border-bottom:1px dashed var(--line)">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
+        <b style="flex:0 0 200px">${l}</b>
+        <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1 1 300px;align-items:center">${e.length?e.map(x=>`<button type="button" data-eltedit="${x.pid}" data-key="${key}" title="Antippen zum Ändern" style="border:1px solid var(--line);border-radius:10px;padding:3px 8px;background:var(--card);color:inherit;font:inherit;cursor:pointer"><span class="sub">${eltDate(x.d)||"ohne Datum"}</span> <b>${esc(x.v)}</b>${x.t?` <span class="sub">${esc(x.t)}</span>`:""}</button>`).join(""):`<span class="sub">noch nichts eingetragen</span>`}</span>
+        <b style="white-space:nowrap;min-width:110px;text-align:right">${eltAvgText(eltNotenAvg(s,k,t))}</b>
+        <button class="btn ghost" data-eltadd="${key}" title="${esc(l)} eintragen" style="padding:2px 10px;font-size:1rem;line-height:1.4">＋</button></div>
+      <div data-eltf="${key}" data-pid="" style="display:none;flex-wrap:wrap;gap:6px;align-items:end;margin:6px 0 2px;padding:8px;border:2px solid var(--accent);border-radius:12px">
+        <label style="flex:0 0 80px">Note<input data-eltf-v inputmode="decimal" style="text-align:center;font-weight:700"></label>
+        <label style="flex:0 0 150px">Datum<input type="date" data-eltf-d></label>
+        ${th?`<label style="flex:1 1 180px">Was geprüft?<input data-eltf-t></label>`:""}
+        <button class="btn" data-eltf-save style="flex:0 0 auto">Speichern</button>
+        <button class="btn ghost" data-eltf-del style="flex:0 0 auto;display:none">Löschen</button>
+        <button class="btn ghost" data-eltf-cancel style="flex:0 0 auto">Abbrechen</button></div></div>`; }).join("");
   const tot=eltNotenTotal(s,k);
-  return `<div style="margin-top:10px">${rows||`<p class="sub" style="margin:0">Noch keine Überprüfungen eingetragen.</p>`}
+  return `<div style="margin-top:10px">${rows}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
-      <button class="btn ghost" data-goto-pruef="${k}" style="padding:4px 10px;font-size:.85rem">✏️ In „Noten → Überprüfungen“ eintragen</button>
-      ${tot?`<b style="color:#b82020">Gesamt ${eltAvgText(tot)}</b>`:""}</div></div>`;
+      <button class="btn ghost" data-goto-pruef="${k}" style="padding:4px 10px;font-size:.85rem">📁 Alle Noten der Klasse: „Noten → Überprüfungen“</button>
+      <b style="color:#b82020">Gesamt ${eltAvgText(tot)}</b></div></div>`;
 }
 function vElt(){
   if(!openClass&&state.classes.length) openClass=state.classes[0].id;
@@ -2518,6 +2529,39 @@ function bind(m){
     const n=Object.values(p.noten||{}).filter(v=>String(v).trim()).length;
     if(n&&!confirm(`Diese Überprüfung${p.thema?` „${p.thema}“`:""} vom ${eltDate(p.datum)||"?"} mit ${n} ${n===1?"Note":"Noten"} löschen?`)) return;
     c.pruef=c.pruef.filter(x=>x.id!==p.id); save(); render(); });
+  /* Elternsprechtag: Noten händisch eintragen, ändern, löschen */
+  const eltF=key=>m.querySelector(`[data-eltf="${key}"]`), eltC=()=>state.classes.find(x=>x.id===openClass);
+  const eltOpenF=(key,p)=>{ const f=eltF(key); if(!f) return; const sid=key.split("_")[2];
+    m.querySelectorAll("[data-eltf]").forEach(x=>{ if(x!==f) x.style.display="none"; });
+    f.style.display="flex"; f.dataset.pid=p?p.id:"";
+    f.querySelector("[data-eltf-v]").value=p?((p.noten||{})[sid]||""):"";
+    f.querySelector("[data-eltf-d]").value=p?(p.datum||""):todayIso();
+    const tt=f.querySelector("[data-eltf-t]"); if(tt) tt.value=p?(p.thema||""):"";
+    f.querySelector("[data-eltf-del]").style.display=p?"":"none";
+    f.querySelector("[data-eltf-v]").focus(); };
+  m.querySelectorAll("[data-eltadd]").forEach(b=>b.onclick=()=>eltOpenF(b.dataset.eltadd,null));
+  m.querySelectorAll("[data-eltedit]").forEach(b=>b.onclick=()=>eltOpenF(b.dataset.key,pruefOf(eltC()).find(p=>p.id===b.dataset.eltedit)));
+  m.querySelectorAll("[data-eltf-cancel]").forEach(b=>b.onclick=()=>{ b.closest("[data-eltf]").style.display="none"; });
+  m.querySelectorAll("[data-eltf-save]").forEach(b=>b.onclick=()=>{
+    const f=b.closest("[data-eltf]"), [k,t,sid]=f.dataset.eltf.split("_"), c=eltC(); if(!c) return;
+    const v=f.querySelector("[data-eltf-v]").value.trim(), d=f.querySelector("[data-eltf-d]").value, tt=f.querySelector("[data-eltf-t]"), th=tt?tt.value.trim():"";
+    if(eltNum(v)==null){ alert("Bitte eine Note von 1 bis 6 eingeben."); return; }
+    const ps=pruefOf(c), same=x=>x.datum===d&&String(x.thema||"").trim().toLowerCase()===th.toLowerCase();
+    const old=f.dataset.pid?ps.find(x=>x.id===f.dataset.pid):null; let info="";
+    if(old){ info=(old.info||{})[sid]||"";
+      const others=Object.keys(old.noten||{}).filter(x=>x!==sid&&String(old.noten[x]).trim()).length;
+      if(!others||same(old)){ old.datum=others?old.datum:d; old.thema=others?old.thema:th; (old.noten??={})[sid]=v; save(); render(); return; }   /* eigene Spalte oder gleiche Überprüfung: direkt ändern */
+      delete old.noten[sid]; if(old.info) delete old.info[sid]; }                                                                                     /* sonst in die passende Spalte verschieben */
+    let p=ps.find(x=>x.fach===k&&x.art===t&&same(x));
+    if(!p){ p={id:uid(),fach:k,art:t,datum:d,thema:th,noten:{},info:{}}; ps.push(p); }
+    p.noten[sid]=v; if(info) (p.info??={})[sid]=info;
+    save(); render(); });
+  m.querySelectorAll("[data-eltf-del]").forEach(b=>b.onclick=()=>{
+    const f=b.closest("[data-eltf]"), sid=f.dataset.eltf.split("_")[2], c=eltC(), p=pruefOf(c).find(x=>x.id===f.dataset.pid); if(!p) return;
+    if(!confirm("Diese Note löschen?")) return;
+    delete p.noten[sid]; if(p.info) delete p.info[sid];
+    if(!Object.values(p.noten||{}).some(x=>String(x).trim())) c.pruef=c.pruef.filter(x=>x.id!==p.id);   /* leere Überprüfung entfernen */
+    save(); render(); });
   m.querySelectorAll("[data-goto-pruef]").forEach(b=>b.onclick=()=>{ state.gSec="pruef"; state.pfFach=b.dataset.gotoPruef; tab="grades"; save(); render(); scrollTo(0,0); });
   const anp=m.querySelector("[data-an-pick]"); if(anp) anp.onchange=()=>{ anLoad(anp.value); save(); render(); };
   m.querySelectorAll('[data-an="thema"],[data-an="datum"]').forEach(i=>i.addEventListener("input",()=>{   /* Auswahl-Beschriftung sofort aktualisieren */
