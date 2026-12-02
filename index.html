@@ -273,7 +273,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 11:55"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 12:34"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1255,13 +1255,14 @@ function vPruef(){
     const colAvg=p=>eltMean(c.students.map(s=>(p.noten||{})[s.id]||""));
     return `<div class="card"><h2>${l}</h2>
       <div class="row"><button class="btn" data-pf-add="${t}">+ ${l}</button></div>
+      ${hasFQ(k,t)?'<p class="sub" style="margin:0 0 6px">Unter jeder Note: links die <b>Anzahl der Fragen</b>, rechts die <b>Fehler</b>. Beides erscheint im Elternsprechtag und im Ausdruck.</p>':""}
       ${ps.length?`<div class="scroll"><table class="tt" style="min-width:0;table-layout:auto">
         <tr><th style="text-align:left;min-width:150px">Schüler</th>${ps.map(p=>`<th style="min-width:${th?150:120}px;vertical-align:top">
           <input type="date" data-pf-d="${p.id}" value="${esc(p.datum||"")}" aria-label="Datum" style="padding:4px 2px;font-size:.8rem">
           ${th?`<input data-pf-t="${p.id}" value="${esc(p.thema||"")}" placeholder="Was geprüft?" aria-label="Was geprüft?" style="padding:4px;font-size:.8rem;margin-top:2px">`:""}
           <button class="x" data-pf-del="${p.id}" title="Diese ${esc(l)} löschen" style="margin-top:2px">✕</button></th>`).join("")}<th>Ø</th></tr>
         ${c.students.map(s=>`<tr><td><b>${esc(s.name)}</b></td>${ps.map(p=>{ const v=(p.noten||{})[s.id]||"", inf=(p.info||{})[s.id];
-          return `<td style="text-align:center"><input data-pf-v="${p.id}" data-sid="${s.id}" inputmode="decimal" value="${esc(v)}" aria-label="Note ${esc(s.name)}" style="width:56px;text-align:center;font-weight:700;${v&&eltNum(v)==null?"border-color:#d62828":""}">${inf?`<div class="sub" style="font-size:.7rem">${esc(inf)}</div>`:""}</td>`; }).join("")}
+          return `<td style="text-align:center"><input data-pf-v="${p.id}" data-sid="${s.id}" inputmode="decimal" value="${esc(v)}" aria-label="Note ${esc(s.name)}" style="width:56px;text-align:center;font-weight:700;${v&&eltNum(v)==null?"border-color:#d62828":""}">${hasFQ(p.fach,p.art)?`<div style="display:flex;gap:2px;margin-top:2px"><input data-pf-q="${p.id}" data-sid="${s.id}" inputmode="numeric" placeholder="Fragen" aria-label="Fragen ${esc(s.name)}" value="${esc(((p.qf||{})[s.id]||{}).q||"")}" style="width:52px;font-size:.75rem;padding:3px 2px;text-align:center"><input data-pf-fe="${p.id}" data-sid="${s.id}" inputmode="numeric" placeholder="Fehler" aria-label="Fehler ${esc(s.name)}" value="${esc(((p.qf||{})[s.id]||{}).f||"")}" style="width:52px;font-size:.75rem;padding:3px 2px;text-align:center"></div>`:(inf?`<div class="sub" style="font-size:.7rem">${esc(inf)}</div>`:"")}</td>`; }).join("")}
           <td style="text-align:center;white-space:nowrap" data-pf-sa="${t}_${s.id}"><b>${(m=>m?fmtN(m.a):"–")(eltMean(ps.map(p=>(p.noten||{})[s.id]||"")))}</b></td></tr>`).join("")}
         <tr><td class="sub">Klassen-Ø</td>${ps.map(p=>`<td style="text-align:center" class="sub" data-pf-ca="${p.id}">${(m=>m?fmtN(m.a):"–")(colAvg(p))}</td>`).join("")}<td></td></tr>
       </table></div>`:`<p class="empty">Noch keine ${esc(l)} eingetragen.</p>`}</div>`; }).join("");
@@ -2101,6 +2102,10 @@ function pruefOf(c){
   return c.pruef??=[];
 }
 const classOf=s=>state.classes.find(c=>c.students.includes(s));
+const hasFQ=(k,t)=>k==="deutsch"&&t==="lese";
+const fqInfo=(q,f)=>[String(q||"").trim()?`${String(q).trim()} ${String(q).trim()==="1"?"Frage":"Fragen"}`:"",String(f||"").trim()?`${String(f).trim()} ${String(f).trim()==="1"?"Fehler":"Fehler"}`:""].filter(Boolean).join(", ");
+function setFQ(p,sid,q,f){ (p.qf??={}); (p.info??={}); q=String(q||"").trim(); f=String(f||"").trim();
+  if(q||f){ p.qf[sid]={q,f}; p.info[sid]=fqInfo(q,f); } else { delete p.qf[sid]; delete p.info[sid]; } }
 const pruefList=(c,k,t)=>pruefOf(c).filter(p=>p.fach===k&&p.art===t).sort((a,b)=>String(a.datum||"").localeCompare(String(b.datum||""))||0);
 /* Einträge eines Schülers (nur Überprüfungen, in denen er eine Note hat) */
 const eltEntriesS=(s,k,t)=>pruefList(classOf(s),k,t).map(p=>({pid:p.id,v:String((p.noten||{})[s.id]||"").trim(),d:p.datum||"",t:[p.thema,(p.info||{})[s.id]].map(x=>String(x||"").trim()).filter(Boolean).join(" – ")})).filter(e=>e.v);
@@ -2129,6 +2134,7 @@ function eltNotenView(s,k){
         <label style="flex:0 0 80px">Note<input data-eltf-v inputmode="decimal" style="text-align:center;font-weight:700"></label>
         <label style="flex:0 0 150px">Datum<input type="date" data-eltf-d></label>
         ${th?`<label style="flex:1 1 180px">Was geprüft?<input data-eltf-t></label>`:""}
+        ${hasFQ(k,t)?`<label style="flex:0 0 80px">Fragen<input data-eltf-q inputmode="numeric" style="text-align:center"></label><label style="flex:0 0 80px">Fehler<input data-eltf-fe inputmode="numeric" style="text-align:center"></label>`:""}
         <button class="btn" data-eltf-save style="flex:0 0 auto">Speichern</button>
         <button class="btn ghost" data-eltf-del style="flex:0 0 auto;display:none">Löschen</button>
         <button class="btn ghost" data-eltf-cancel style="flex:0 0 auto">Abbrechen</button></div></div>`; }).join("");
@@ -2525,6 +2531,9 @@ function bind(m){
     i.style.borderColor=i.value.trim()&&eltNum(i.value)==null?"#d62828":"";
     const sa=m.querySelector(`[data-pf-sa="${p.art}_${i.dataset.sid}"]`); if(sa){ const mm=eltMean(pruefList(c,p.fach,p.art).map(x=>(x.noten||{})[i.dataset.sid]||"")); sa.innerHTML=`<b>${mm?fmtN(mm.a):"–"}</b>`; }
     const ca=m.querySelector(`[data-pf-ca="${p.id}"]`); if(ca){ const mm=eltMean(c.students.map(s=>(p.noten||{})[s.id]||"")); ca.textContent=mm?fmtN(mm.a):"–"; } });
+  const pfFQ=i=>{ const id=i.dataset.pfQ||i.dataset.pfFe, p=pfP(id); if(!p) return; const sid=i.dataset.sid;
+    const q=m.querySelector(`[data-pf-q="${id}"][data-sid="${sid}"]`).value, f=m.querySelector(`[data-pf-fe="${id}"][data-sid="${sid}"]`).value; setFQ(p,sid,q,f); save(); };
+  m.querySelectorAll("[data-pf-q],[data-pf-fe]").forEach(i=>i.oninput=()=>pfFQ(i));
   m.querySelectorAll("[data-pf-del]").forEach(b=>b.onclick=()=>{ const c=pfC(), p=pfP(b.dataset.pfDel); if(!p) return;
     const n=Object.values(p.noten||{}).filter(v=>String(v).trim()).length;
     if(n&&!confirm(`Diese Überprüfung${p.thema?` „${p.thema}“`:""} vom ${eltDate(p.datum)||"?"} mit ${n} ${n===1?"Note":"Noten"} löschen?`)) return;
@@ -2537,6 +2546,7 @@ function bind(m){
     f.querySelector("[data-eltf-v]").value=p?((p.noten||{})[sid]||""):"";
     f.querySelector("[data-eltf-d]").value=p?(p.datum||""):todayIso();
     const tt=f.querySelector("[data-eltf-t]"); if(tt) tt.value=p?(p.thema||""):"";
+    const fq=((p&&p.qf)||{})[sid]||{}, qi=f.querySelector("[data-eltf-q]"), fi=f.querySelector("[data-eltf-fe]"); if(qi) qi.value=fq.q||""; if(fi) fi.value=fq.f||"";
     f.querySelector("[data-eltf-del]").style.display=p?"":"none";
     f.querySelector("[data-eltf-v]").focus(); };
   m.querySelectorAll("[data-eltadd]").forEach(b=>b.onclick=()=>eltOpenF(b.dataset.eltadd,null));
@@ -2546,20 +2556,21 @@ function bind(m){
     const f=b.closest("[data-eltf]"), [k,t,sid]=f.dataset.eltf.split("_"), c=eltC(); if(!c) return;
     const v=f.querySelector("[data-eltf-v]").value.trim(), d=f.querySelector("[data-eltf-d]").value, tt=f.querySelector("[data-eltf-t]"), th=tt?tt.value.trim():"";
     if(eltNum(v)==null){ alert("Bitte eine Note von 1 bis 6 eingeben."); return; }
+    const fq=hasFQ(k,t), qi=f.querySelector("[data-eltf-q]"), fi=f.querySelector("[data-eltf-fe]"), qv=qi?qi.value:"", fv=fi?fi.value:"";
     const ps=pruefOf(c), same=x=>x.datum===d&&String(x.thema||"").trim().toLowerCase()===th.toLowerCase();
     const old=f.dataset.pid?ps.find(x=>x.id===f.dataset.pid):null; let info="";
     if(old){ info=(old.info||{})[sid]||"";
       const others=Object.keys(old.noten||{}).filter(x=>x!==sid&&String(old.noten[x]).trim()).length;
-      if(!others||same(old)){ old.datum=others?old.datum:d; old.thema=others?old.thema:th; (old.noten??={})[sid]=v; save(); render(); return; }   /* eigene Spalte oder gleiche Überprüfung: direkt ändern */
-      delete old.noten[sid]; if(old.info) delete old.info[sid]; }                                                                                     /* sonst in die passende Spalte verschieben */
+      if(!others||same(old)){ old.datum=others?old.datum:d; old.thema=others?old.thema:th; (old.noten??={})[sid]=v; if(fq) setFQ(old,sid,qv,fv); save(); render(); return; }   /* eigene Spalte oder gleiche Überprüfung: direkt ändern */
+      delete old.noten[sid]; if(old.info) delete old.info[sid]; if(old.qf) delete old.qf[sid]; }                                                          /* sonst in die passende Spalte verschieben */
     let p=ps.find(x=>x.fach===k&&x.art===t&&same(x));
     if(!p){ p={id:uid(),fach:k,art:t,datum:d,thema:th,noten:{},info:{}}; ps.push(p); }
-    p.noten[sid]=v; if(info) (p.info??={})[sid]=info;
+    p.noten[sid]=v; if(fq) setFQ(p,sid,qv,fv); else if(info) (p.info??={})[sid]=info;
     save(); render(); });
   m.querySelectorAll("[data-eltf-del]").forEach(b=>b.onclick=()=>{
     const f=b.closest("[data-eltf]"), sid=f.dataset.eltf.split("_")[2], c=eltC(), p=pruefOf(c).find(x=>x.id===f.dataset.pid); if(!p) return;
     if(!confirm("Diese Note löschen?")) return;
-    delete p.noten[sid]; if(p.info) delete p.info[sid];
+    delete p.noten[sid]; if(p.info) delete p.info[sid]; if(p.qf) delete p.qf[sid];
     if(!Object.values(p.noten||{}).some(x=>String(x).trim())) c.pruef=c.pruef.filter(x=>x.id!==p.id);   /* leere Überprüfung entfernen */
     save(); render(); });
   m.querySelectorAll("[data-goto-pruef]").forEach(b=>b.onclick=()=>{ state.gSec="pruef"; state.pfFach=b.dataset.gotoPruef; tab="grades"; save(); render(); scrollTo(0,0); });
