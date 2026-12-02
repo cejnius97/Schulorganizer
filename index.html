@@ -292,7 +292,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 18:00"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 19:20"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -2242,7 +2242,7 @@ function vElt(){
   const c=state.classes.find(x=>x.id===openClass);
   if(!c) return `<div class="card"><h2>${esc(lab("elt"))}</h2><span class="empty">Lege zuerst unter „Klassenliste“ eine Klasse an.</span></div>`;
   return `<div class="card"><h2>${esc(lab("elt"))} – ${esc(c.name)}</h2>
-    <p class="sub">Pro Schüler und Fach eine Notiz für das Elterngespräch und, in der zweiten Spalte, der Förderbedarf: Häkchen setzen und bei Bedarf Maßnahmen dazuschreiben. Alles wird automatisch gespeichert. „Ø“ ist der Notenschnitt aus dem Reiter „Noten“, wenn dort Noten zum Fach stehen.</p>
+    <p class="sub">Pro Schüler gibt es oben die Felder „Sonstiges“ und „Gesprächsnotizen“ (erscheinen am Ende des Ausdrucks). Pro Fach eine Notiz für das Elterngespräch und, in der zweiten Spalte, der Förderbedarf: Häkchen setzen und bei Bedarf Maßnahmen dazuschreiben. Alles wird automatisch gespeichert. „Ø“ ist der Notenschnitt aus dem Reiter „Noten“, wenn dort Noten zum Fach stehen.</p>
     <div class="row">${state.classes.map(x=>`<button class="btn ${x.id===openClass?"":"ghost"}" data-open="${x.id}">${esc(x.name)}</button>`).join("")}</div>
     ${c.students.length?`<div class="row" style="align-items:end"><label style="flex:2 1 240px">Schüler zum Einzeln-Ausdrucken
         <select id="eltsel">${c.students.map(s=>`<option value="${s.id}" ${(c.students.some(x=>x.id===eltSel)?eltSel:c.students[0].id)===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
@@ -2251,6 +2251,8 @@ function vElt(){
       <button class="btn ghost" data-elt-print="all">🖨 Alle Schüler drucken</button></div></div>
   ${c.students.map(s=>`<div class="card"><details ${eltOpen.has(s.id)?"open":""} ontoggle="this.open?eltOpen.add('${s.id}'):eltOpen.delete('${s.id}')">
     <summary style="cursor:pointer;font-weight:700;font-size:1.05rem">${esc(s.name)} <span class="sub" data-elt-cnt="${s.id}">${eltSummary(s)}</span></summary>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">${ELT_EXTRA.map(([k,l,h])=>`<label style="flex:1 1 260px;font-weight:700">${l} <span class="sub" style="font-weight:400">${h}</span>
+        <textarea data-elt="${k}" data-id="${s.id}" style="min-height:64px;margin-top:2px;font-weight:400" placeholder="${k==="sonst"?"z. B. Termine, Vereinbarungen, Infos der Eltern …":"z. B. nachträglich ergänzen …"}">${esc((s.elt||{})[k]||"")}</textarea></label>`).join("")}</div>
     ${ELT_FAECHER.map(([k,l,re])=>{ const a=eltAvg(s,re), f=eltHas(s,k);
       return `<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:10px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -2294,6 +2296,16 @@ function eltNotenHtml(s){
         <td style="${td};font-weight:700;color:#b82020;white-space:nowrap;width:12%">${a.sum}</td></tr>`).join("")}`).join("")}
   </table></div>`;
 }
+/* Zwei Felder am Ende des Blatts: „Sonstiges“ (Infos aus dem Gespräch) und „Gesprächsnotizen“ (später ergänzt); s.elt.sonst / s.elt.gesp.
+   Ist ein Feld leer, bleibt es mit Schreiblinien zum Händischen Eintragen. */
+const ELT_EXTRA=[["sonst","📝 Sonstiges","Infos, die im Laufe des Gesprächs gesammelt werden"],["gesp","💬 Gesprächsnotizen","Ergänzungen, auch außerhalb der Schule"]];
+function eltExtraHtml(s){
+  const cell="border:0;border-bottom:2px solid #e3a8a2;background:#fde3e0;padding:6px 10px;font-weight:700;text-align:left";
+  return ELT_EXTRA.map(([k,l,h])=>{ const t=((s.elt||{})[k]||"").trim();
+    return `<div style="margin-top:12px;border:2px solid #e3a8a2;border-radius:16px;overflow:hidden;page-break-inside:avoid;break-inside:avoid;font-family:${ELT_FONT}">
+      <div style="${cell}">${l} <span style="font-weight:400;font-size:9pt;color:#666">${h}</span></div>
+      <div style="min-height:19mm;padding:6px 12px;white-space:pre-wrap;font-size:11.5pt;${t?"":"background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 6.5mm,#e3a8a2 6.5mm,#e3a8a2 calc(6.5mm + 1px))"}">${esc(t)}</div></div>`; }).join("");
+}
 function eltPrint(sid){
   const c=state.classes.find(x=>x.id===openClass); if(!c) return;
   const list=sid==="all"?c.students:c.students.filter(s=>s.id===sid); if(!list.length) return;
@@ -2311,7 +2323,7 @@ function eltPrint(sid){
         return `<tr><td style="${cell};font-weight:700">${ELT_ICON[k]||""} ${l}${a?`<br><span style="font-weight:400;color:#555">Ø ${fmtN(a.a)}</span>`:""}${ma?`<br><span style="font-weight:400">Mitarbeit: <b>${ma}</b></span>`:""}</td>
           <td style="${cell};height:66px;white-space:pre-wrap">${esc(eltText(s,k))||"&nbsp;"}</td>
           <td style="${cell};border-right:0;white-space:pre-wrap">${((s.elt||{})[k+"_c"]?"☑ Förderbedarf":"☐")+(eltText(s,k+"_f")?"\n"+esc(eltText(s,k+"_f")):"")}</td></tr>`; }).join("")}
-    </table></div>${eltNotenHtml(s)}</div>`).join("")+`</div>`;
+    </table></div>${eltNotenHtml(s)}${eltExtraHtml(s)}</div>`).join("")+`</div>`;
   document.body.classList.add("printing");
   addEventListener("afterprint",()=>document.body.classList.remove("printing"),{once:true});   /* Safari druckt erst nach dem Aufruf */
   window.print();
@@ -2372,7 +2384,7 @@ function eltRenderPages(c,list){
       ctx.setLineDash([8,6]); ctx.lineWidth=2; ctx.strokeStyle="#e3a8a2"; line(M+colX[1],y0,M+colX[1],y0+hh); line(M+colX[2],y0,M+colX[2],y0+hh);
       ctx.restore(); ctx.setLineDash([]); rr(M,y0,CW,hh,24); ctx.lineWidth=3; ctx.strokeStyle="#e3a8a2"; ctx.stroke(); return y0+hh; };
     const notenBox=y0=>{   /* Schularbeiten und Lernzielkontrollen quer */
-      const fsN=eltNotenPrint(s); if(!fsN.length) return;
+      const fsN=eltNotenPrint(s); if(!fsN.length) return y0-24;
       const max=Math.max(...fsN.flatMap(f=>f.arten.map(a=>a.e.length))), lw=.22*CW, aw=.12*CW, cw=(CW-lw-aw)/max, hdr=50;
       const rH=a=>a.e.some(e=>e.t.trim())?112:72;
       const hh=fsN.reduce((acc,f)=>acc+hdr+f.arten.reduce((x,a)=>x+rH(a),0),0);
@@ -2395,7 +2407,30 @@ function eltRenderPages(c,list){
           ctx.textAlign="right"; ctx.font=`bold ${fs}px ${F}`; ctx.fillStyle="#b82020"; ctx.fillText(a.sum,M+CW-pad,yy+rh/2);
           yy+=rh; ctx.setLineDash([8,6]); ctx.lineWidth=2; ctx.strokeStyle="#e3a8a2"; line(M,yy,M+CW,yy); });
       });
-      ctx.restore(); ctx.setLineDash([]); rr(M,y0,CW,hh,24); ctx.lineWidth=3; ctx.strokeStyle="#e3a8a2"; ctx.stroke(); };
+      ctx.restore(); ctx.setLineDash([]); rr(M,y0,CW,hh,24); ctx.lineWidth=3; ctx.strokeStyle="#e3a8a2"; ctx.stroke(); return y0+hh; };
+    const extraBoxes=y0=>{   /* „Sonstiges“ und „Gesprächsnotizen“: füllen den Rest der Seite, leer mit Schreiblinien */
+      const hdr=50, floorB=90, minB=170, maxB=300, ls=[];
+      ELT_EXTRA.forEach(([k,l,h])=>{ ctx.font=`${fs}px ${F}`; const t=((s.elt||{})[k]||"").trim(); ls.push(wrap(t,CW-2*pad)); });
+      /* beide Felder sollen noch auf die Seite passen: Höhe zwischen Mindest- und Wunschhöhe einteilen */
+      const textH=i=>ls[i].length?ls[i].length*lh+2*pad:0;
+      const flo=[0,1].map(i=>Math.max(floorB,textH(i))), des=[0,1].map(i=>Math.max(textH(i),ls[i].length?minB:maxB,flo[i]));
+      const avail=H-M-y0-24*2-2*hdr, sf=flo[0]+flo[1], sd=des[0]+des[1];
+      const r=sd>sf?Math.max(0,Math.min(1,(avail-sf)/(sd-sf))):1, bodies=[0,1].map(i=>flo[i]+(des[i]-flo[i])*r);
+      ELT_EXTRA.forEach(([k,l,h],i)=>{
+        const bodyH=bodies[i];
+        const hh=hdr+bodyH;
+        if(y0+24+hh>H-M){ finish(); start(); ctx.textAlign="left"; ctx.textBaseline="top"; ctx.font=`bold 34px ${F}`; ctx.fillStyle="#b82020"; ctx.fillText(s.name+" (Fortsetzung)",M,M); y0=M+60-24; }
+        const yt=y0+24;
+        ctx.save(); rr(M,yt,CW,hh,24); ctx.clip();
+        ctx.fillStyle="#fde3e0"; ctx.fillRect(M,yt,CW,hdr); ctx.textAlign="left"; ctx.textBaseline="middle"; ctx.font=`bold ${fs}px ${F}`; ctx.fillStyle="#222"; ctx.fillText(l,M+pad,yt+hdr/2);
+        const w=ctx.measureText(l).width; ctx.font=`18px ${F}`; ctx.fillStyle="#666"; ctx.fillText(h,M+pad+w+14,yt+hdr/2+2);
+        ctx.setLineDash([]); ctx.strokeStyle="#e3a8a2"; ctx.lineWidth=3; line(M,yt+hdr,M+CW,yt+hdr);
+        ctx.textBaseline="top"; ctx.font=`${fs}px ${F}`; ctx.fillStyle="#222";
+        if(ls[i].length) ls[i].forEach((t,j)=>ctx.fillText(t,M+pad,yt+hdr+pad+j*lh));
+        else { ctx.setLineDash([8,6]); ctx.lineWidth=2; for(let ly=yt+hdr+52;ly<yt+hh-8;ly+=52) line(M+pad,ly,M+CW-pad,ly); }
+        ctx.restore(); ctx.setLineDash([]); rr(M,yt,CW,hh,24); ctx.lineWidth=3; ctx.strokeStyle="#e3a8a2"; ctx.stroke();
+        y0=yt+hh; });
+      return y0; };
     start(); let y=header(M,60,CW)+26;
     ctx.textAlign="left"; ctx.textBaseline="top"; ctx.font=`bold 54px ${F}`; ctx.fillStyle="#b82020"; ctx.fillText(s.name,M,y); y+=70;
     ctx.font=`26px ${F}`; ctx.fillStyle="#555"; ctx.fillText(`Klasse ${c.name} · ${heute}`,M,y); y+=50;
@@ -2418,7 +2453,7 @@ function eltRenderPages(c,list){
         if(rest.c2.length||rest.c3.length) queue.unshift(rest);
       } else { brk(); queue.unshift(r); }
     }
-    const yEnd=seg(cur,y0); notenBox(yEnd+24); finish(); });
+    const yEnd=seg(cur,y0); const yN=notenBox(yEnd+24); extraBoxes(yN); finish(); });
   return out;
 }
 function eltPdfBlob(pages){
