@@ -282,7 +282,7 @@ function save(){
     }
   }catch(e){ if(!APP) storageWarn(true); }
 }
-const APP_VERSION="02.12.2026 17:20"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
+const APP_VERSION="02.12.2026 17:35"; /* bei jeder Aenderung am Programm neu setzen: Datum Uhrzeit */
 let _loadInfo="";
 function storeInfo(t){ const e=document.getElementById("storeinfo"); if(e) e.textContent="Version "+APP_VERSION+" · "+(APP?"Programm":"Browser-Speicher")+" · "+_loadInfo+(t?" · "+t:""); }
 /* Warnhinweis, wenn der Browser (z. B. iPad im Privatmodus oder als Datei geöffnet) nicht dauerhaft speichern kann */
@@ -1263,31 +1263,36 @@ function vPruef(){
     const ps=pruefList(c,k,t);
     const colAvg=p=>eltMean(c.students.map(s=>(p.noten||{})[s.id]||"")), sym=isSym(k,t);
     const rowSum=sid=>sumTxt(ps.map(p=>(p.noten||{})[sid]||""),"tab");
-    const fq=hasFQ(k,t);
+    const fq=hasFQ(k,t), bau=t==="sa", nc=p=>fq?3:bau?1+(p.teile||[]).length:1;
     const colSum=p=>sumTxt(c.students.map(s=>(p.noten||{})[s.id]||""),"tab"), tog=canToggle(k,t);
     return `<div class="card"><h2>${l}</h2>
       <div class="row"><button class="btn" data-pf-add="${t}">+ ${sym?"Matheplan":l}</button></div>
       ${sym?'<p class="sub" style="margin:0 0 6px">Oben je Spalte Datum und welcher Matheplan bzw. was überprüft wurde. Pro Schüler <b>+</b>, <b>~</b> oder <b>−</b> antippen (nochmal antippen = entfernen) und darunter eine Anmerkung schreiben. Erscheint im Elternsprechtag und im Ausdruck, zählt aber nicht in den Notenschnitt.</p>':""}
+      ${bau?'<p class="sub" style="margin:0 0 6px">Mit „+ Baustein“ legst du bei einer Schularbeit die Teile (Bausteine) fest. Sie gelten für alle Schüler; pro Schüler trägst du je Baustein ein Ergebnis ein (z. B. Punkte), unter „Gesamt“ die Note. Die Bausteine erscheinen im Elternsprechtag und im Ausdruck, gerechnet wird nur mit der Gesamtnote.</p>':""}
       ${tog?'<p class="sub" style="margin:0 0 6px">Bei jeder Lernzielkontrolle oben wählen, ob mit <b>Note</b> oder mit <b>+ ~ −</b> bewertet wird. Bei +/~/− gibt es zusätzlich eine Anmerkung je Schüler; der Notenschnitt zählt nur die Noten.</p>':""}
       ${fq?'<p class="sub" style="margin:0 0 6px">Je Schüler in einer Zeile: <b>Note</b>, <b>Fragen</b> und <b>Fehler</b>. Die Anzahl der Fragen trägst du oben einmal ein und übernimmst sie mit „Für alle“ (Ausnahmen danach einfach in der Zeile ändern). Alles erscheint im Elternsprechtag und im Ausdruck.</p>':""}
       ${ps.length?`<div class="scroll"><table class="tt" style="min-width:0;table-layout:auto">
-        <tr><th style="text-align:left;min-width:150px">Schüler</th>${ps.map(p=>`<th colspan="${fq?3:1}" style="min-width:${symOf(p)?170:fq?190:th?150:120}px;vertical-align:top">
+        <tr><th style="text-align:left;min-width:150px">Schüler</th>${ps.map(p=>`<th colspan="${nc(p)}" style="min-width:${symOf(p)?170:fq?190:th?150:120}px;vertical-align:top">
           <input type="date" data-pf-d="${p.id}" value="${esc(p.datum||"")}" aria-label="Datum" style="padding:4px 2px;font-size:.8rem">
           ${th?`<input data-pf-t="${p.id}" value="${esc(p.thema||"")}" placeholder="${isSym(k,t)?"Matheplan / was überprüft?":"Was geprüft?"}" aria-label="Was geprüft?" style="padding:4px;font-size:.8rem;margin-top:2px">`:""}
           ${tog?`<select data-pf-modus="${p.id}" aria-label="Bewertung" style="padding:3px;font-size:.8rem;margin-top:2px"><option value="">Bewertung: Note</option><option value="sym" ${p.modus==="sym"?"selected":""}>Bewertung: + ~ −</option></select>`:""}
+          ${bau?`<button class="btn ghost" data-pf-tadd="${p.id}" style="padding:3px 8px;font-size:.8rem;margin-top:3px">+ Baustein</button>`:""}
           <button class="x" data-pf-del="${p.id}" title="Diese ${esc(l)} löschen" style="margin-top:2px">✕</button></th>`).join("")}<th>${sym?"Summe":tog?"Ø / Summe":"Ø"}</th></tr>
+        ${bau&&ps.some(p=>(p.teile||[]).length)?`<tr><th></th>${ps.map(p=>(p.teile||[]).length?`<th style="font-size:.8rem">Gesamt</th>${p.teile.map(b=>`<th style="vertical-align:top"><input data-pf-tn="${p.id}" data-tid="${b.id}" value="${esc(b.n)}" placeholder="Baustein" aria-label="Name des Bausteins" style="width:84px;font-size:.75rem;padding:3px 2px;text-align:center"><button class="x" data-pf-td="${p.id}" data-tid="${b.id}" title="Baustein löschen">✕</button></th>`).join("")}`:"<th></th>").join("")}<th></th></tr>`:""}
         ${fq?`<tr><th></th>${ps.map(()=>'<th style="font-size:.8rem">Note</th><th style="font-size:.8rem">Fragen</th><th style="font-size:.8rem">Fehler</th>').join("")}<th></th></tr>
         <tr><td class="sub">Fragen für alle</td>${ps.map(p=>`<td></td><td colspan="2"><div style="display:flex;gap:4px;align-items:center"><input data-pf-qdef="${p.id}" inputmode="numeric" value="${esc(p.qdef||"")}" placeholder="z. B. 10" aria-label="Fragen für alle" style="width:56px;text-align:center;font-weight:700"><button class="btn ghost" data-pf-qall="${p.id}" style="padding:4px 8px;font-size:.8rem;white-space:nowrap">Für alle</button></div></td>`).join("")}<td></td></tr>`:""}
         ${c.students.map(s=>`<tr><td><b>${esc(s.name)}</b></td>${ps.map(p=>{ const v=(p.noten||{})[s.id]||"", inf=(p.info||{})[s.id];
           if(symOf(p)) return `<td style="text-align:center;vertical-align:top"><div style="display:inline-flex;gap:3px">${ELT_MA.map(([mv,ms])=>`<button type="button" data-pf-sym="${p.id}" data-sid="${s.id}" data-v="${mv}" aria-label="${esc(s.name)} ${ms}" style="${eltMaStyle(mv,v===mv)};width:34px;height:30px">${ms}</button>`).join("")}</div>
             <input data-pf-a="${p.id}" data-sid="${s.id}" value="${esc(inf||"")}" placeholder="Anmerkung" aria-label="Anmerkung ${esc(s.name)}" style="width:100%;min-width:140px;font-size:.75rem;padding:3px 4px;margin-top:3px"></td>`;
+          if(bau&&!symOf(p)&&(p.teile||[]).length) return `<td style="text-align:center"><input data-pf-v="${p.id}" data-sid="${s.id}" inputmode="decimal" value="${esc(v)}" aria-label="Note ${esc(s.name)}" style="width:56px;text-align:center;font-weight:700;${v&&eltNum(v)==null?"border-color:#d62828":""}"></td>`
+            +p.teile.map(b=>`<td style="text-align:center"><input data-pf-tv="${p.id}" data-tid="${b.id}" data-sid="${s.id}" value="${esc((((p.tv||{})[s.id])||{})[b.id]||"")}" aria-label="${esc(b.n)} ${esc(s.name)}" style="width:62px;text-align:center"></td>`).join("");
           if(fq){ const qf=(p.qf||{})[s.id]||{};
             return `<td style="text-align:center"><input data-pf-v="${p.id}" data-sid="${s.id}" inputmode="decimal" value="${esc(v)}" aria-label="Note ${esc(s.name)}" style="width:56px;text-align:center;font-weight:700;${v&&eltNum(v)==null?"border-color:#d62828":""}"></td>
             <td style="text-align:center"><input data-pf-q="${p.id}" data-sid="${s.id}" inputmode="numeric" aria-label="Fragen ${esc(s.name)}" value="${esc(qf.q||"")}" style="width:56px;text-align:center"></td>
             <td style="text-align:center"><input data-pf-fe="${p.id}" data-sid="${s.id}" inputmode="numeric" aria-label="Fehler ${esc(s.name)}" value="${esc(qf.f||"")}" style="width:56px;text-align:center"></td>`; }
           return `<td style="text-align:center"><input data-pf-v="${p.id}" data-sid="${s.id}" inputmode="decimal" value="${esc(v)}" aria-label="Note ${esc(s.name)}" style="width:56px;text-align:center;font-weight:700;${v&&eltNum(v)==null?"border-color:#d62828":""}">${hasFQ(p.fach,p.art)?`<div style="display:flex;gap:2px;margin-top:2px"><input data-pf-q="${p.id}" data-sid="${s.id}" inputmode="numeric" placeholder="Fragen" aria-label="Fragen ${esc(s.name)}" value="${esc(((p.qf||{})[s.id]||{}).q||"")}" style="width:52px;font-size:.75rem;padding:3px 2px;text-align:center"><input data-pf-fe="${p.id}" data-sid="${s.id}" inputmode="numeric" placeholder="Fehler" aria-label="Fehler ${esc(s.name)}" value="${esc(((p.qf||{})[s.id]||{}).f||"")}" style="width:52px;font-size:.75rem;padding:3px 2px;text-align:center"></div>`:(inf?`<div class="sub" style="font-size:.7rem">${esc(inf)}</div>`:"")}</td>`; }).join("")}
           <td style="text-align:center;white-space:nowrap" data-pf-sa="${t}_${s.id}"><b>${rowSum(s.id)}</b></td></tr>`).join("")}
-        <tr><td class="sub">${sym?"Klasse":"Klassen-Ø"}</td>${ps.map(p=>`<td colspan="${fq?3:1}" style="text-align:center;white-space:nowrap" class="sub" data-pf-ca="${p.id}">${colSum(p)}</td>`).join("")}<td></td></tr>
+        <tr><td class="sub">${sym?"Klasse":"Klassen-Ø"}</td>${ps.map(p=>`<td colspan="${nc(p)}" style="text-align:center;white-space:nowrap" class="sub" data-pf-ca="${p.id}">${colSum(p)}</td>`).join("")}<td></td></tr>
       </table></div>`:`<p class="empty">Noch keine ${esc(l)} eingetragen.</p>`}</div>`; }).join("");
 }
 function vGradesMain(){
@@ -2140,6 +2145,12 @@ const artSumText=(s,k,t)=>sumTxt(eltEntriesS(s,k,t).map(e=>e.v),"elt",isSym(k,t)
 const fqInfo=(q,f)=>[String(q||"").trim()?`${String(q).trim()} ${String(q).trim()==="1"?"Frage":"Fragen"}`:"",String(f||"").trim()?`${String(f).trim()} ${String(f).trim()==="1"?"Fehler":"Fehler"}`:""].filter(Boolean).join(", ");
 function setFQ(p,sid,q,f){ (p.qf??={}); (p.info??={}); q=String(q||"").trim(); f=String(f||"").trim();
   if(q||f){ p.qf[sid]={q,f}; p.info[sid]=fqInfo(q,f); } else { delete p.qf[sid]; delete p.info[sid]; } }
+/* Bausteine einer Schularbeit: p.teile=[{id,n}] gelten für alle Schüler, p.tv={schülerId:{bausteinId:"8"}}.
+   Die Ergebnisse stehen zusätzlich als Text in p.info[schülerId] („Zahlen 8 · Geometrie 5“) und erscheinen so im Elternsprechtag und im Ausdruck. */
+function setBI(p,sid){ const T=p.teile||[]; if(!T.length) return; (p.info??={});
+  const t=T.map(b=>{ const v=String(((p.tv||{})[sid]||{})[b.id]||"").trim(); return v?`${(b.n||"Baustein").trim()} ${v}`:""; }).filter(Boolean).join(" · ");
+  if(t) p.info[sid]=t; else delete p.info[sid]; }
+const setBIall=p=>Object.keys(p.tv||{}).forEach(sid=>setBI(p,sid));
 const pruefList=(c,k,t)=>pruefOf(c).filter(p=>p.fach===k&&p.art===t).sort((a,b)=>String(a.datum||"").localeCompare(String(b.datum||""))||0);
 /* Einträge eines Schülers (nur Überprüfungen, in denen er eine Note hat) */
 const eltEntriesS=(s,k,t)=>pruefList(classOf(s),k,t).map(p=>({pid:p.id,v:String((p.noten||{})[s.id]||"").trim(),d:p.datum||"",t:[p.thema,(p.info||{})[s.id]].map(x=>String(x||"").trim()).filter(Boolean).join(" – ")})).filter(e=>e.v);
@@ -2562,7 +2573,19 @@ function bind(m){
   const pfC=()=>state.classes.find(x=>x.id===openClass), pfP=id=>pruefOf(pfC()).find(p=>p.id===id);
   m.querySelectorAll("[data-pf-fach]").forEach(b=>b.onclick=()=>{ state.pfFach=b.dataset.pfFach; save(); render(); });
   m.querySelectorAll("[data-pf-add]").forEach(b=>b.onclick=()=>{ const c=pfC(); if(!c) return;
-    pruefOf(c).push({id:uid(),fach:ELT_NOTEN_FAECHER.includes(state.pfFach)?state.pfFach:"mathe",art:b.dataset.pfAdd,datum:todayIso(),thema:"",noten:{},info:{}}); save(); render(); });
+    const fa=ELT_NOTEN_FAECHER.includes(state.pfFach)?state.pfFach:"mathe", np={id:uid(),fach:fa,art:b.dataset.pfAdd,datum:todayIso(),thema:"",noten:{},info:{}};
+    if(np.art==="sa"){ const last=pruefList(c,fa,"sa").filter(x=>(x.teile||[]).length).slice(-1)[0]; if(last) np.teile=last.teile.map(x=>({id:uid(),n:x.n})); }   /* Bausteine der letzten Schularbeit als Vorschlag */
+    pruefOf(c).push(np); save(); render(); });
+  m.querySelectorAll("[data-pf-tadd]").forEach(b=>b.onclick=()=>{ const p=pfP(b.dataset.pfTadd); if(!p) return; (p.teile??=[]).push({id:uid(),n:""}); save(); render();
+    setTimeout(()=>{ const i=[...m.querySelectorAll(`[data-pf-tn="${p.id}"]`)].pop(); if(i) i.focus(); }); });
+  m.querySelectorAll("[data-pf-tn]").forEach(i=>i.oninput=()=>{ const p=pfP(i.dataset.pfTn); const b=p&&(p.teile||[]).find(x=>x.id===i.dataset.tid); if(!b) return; b.n=i.value; setBIall(p); save(); });
+  m.querySelectorAll("[data-pf-td]").forEach(b=>b.onclick=()=>{ const p=pfP(b.dataset.pfTd); if(!p) return; const tid=b.dataset.tid;
+    const n=Object.values(p.tv||{}).filter(o=>String((o||{})[tid]||"").trim()).length;
+    if(n&&!confirm(`Diesen Baustein mit ${n} ${n===1?"Eintrag":"Einträgen"} löschen?`)) return;
+    p.teile=(p.teile||[]).filter(x=>x.id!==tid); Object.values(p.tv||{}).forEach(o=>{ delete o[tid]; });
+    if(p.teile.length) setBIall(p); else Object.keys(p.tv||{}).forEach(sid=>{ delete p.info[sid]; }); save(); render(); });
+  m.querySelectorAll("[data-pf-tv]").forEach(i=>i.oninput=()=>{ const p=pfP(i.dataset.pfTv), sid=i.dataset.sid; if(!p) return;
+    ((p.tv??={})[sid]??={})[i.dataset.tid]=i.value; setBI(p,sid); save(); });
   m.querySelectorAll("[data-pf-d]").forEach(i=>i.onchange=i.oninput=()=>{ const p=pfP(i.dataset.pfD); if(p){ p.datum=i.value; save(); } });
   m.querySelectorAll("[data-pf-t]").forEach(i=>i.oninput=()=>{ const p=pfP(i.dataset.pfT); if(p){ p.thema=i.value; save(); } });
   m.querySelectorAll("[data-pf-v]").forEach(i=>i.oninput=()=>{ const c=pfC(), p=pfP(i.dataset.pfV); if(!p) return;
